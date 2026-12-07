@@ -188,11 +188,20 @@ window.handleRiderAuthUrl = async function(rawUrl) {
     const params = new URLSearchParams(parsed.hash.startsWith('#') ? parsed.hash.slice(1) : parsed.search.slice(1));
     const errorCode = params.get('error_description') || params.get('error');
     if (errorCode) throw new Error(errorCode.replace(/\+/g, ' '));
-    const access_token = params.get('access_token');
-    const refresh_token = params.get('refresh_token');
-    if (!access_token || !refresh_token) return;
-    const { data, error } = await db.auth.setSession({ access_token, refresh_token });
-    if (error) throw error;
+    const code = params.get('code');
+    let data;
+    if (code) {
+      const result = await db.auth.exchangeCodeForSession(code);
+      if (result.error) throw result.error;
+      data = result.data;
+    } else {
+      const access_token = params.get('access_token');
+      const refresh_token = params.get('refresh_token');
+      if (!access_token || !refresh_token) return;
+      const result = await db.auth.setSession({ access_token, refresh_token });
+      if (result.error) throw result.error;
+      data = result.data;
+    }
     if (data?.user) await hydrateSession(data.user);
     toast('Rider email verified successfully.');
   } catch (error) {
