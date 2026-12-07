@@ -22,6 +22,7 @@ function showSignedOut(message=""){
  if(message)$("#authMessage").textContent=message;navigate("auth");
 }
 function showSignedIn(goHome=true){
+ document.body.classList.remove("signed-out");document.body.classList.add("signed-in");
  $("#signOutBtn").classList.remove("hidden");$("button.nav[data-page=auth]").classList.add("hidden");
  $("#sidebarRiderName").textContent=riderProfile?.name||"NearKart Rider";
  $("#sidebarRiderStatus").textContent=(riderProfile?.rider_code||"Rider profile")+" · "+(riderProfile?.verification_status||"pending");
