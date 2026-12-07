@@ -1,0 +1,102 @@
+name: Build NearKart Rider APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'index.html'
+      - 'styles.css'
+      - 'app.js'
+      - 'manifest.json'
+      - 'package.json'
+      - 'capacitor.config.ts'
+      - '.github/workflows/android-apk.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Install dependencies
+        run: npm install
+
+      - name: Prepare Android web assets
+        run: |
+          mkdir -p www assets
+          cp index.html styles.css app.js manifest.json www/
+          curl -L --fail --silent --show-error \
+            https://raw.githubusercontent.com/sssushilkurout-star/newv1/main/nearkart-icon.png \
+            -o assets/icon-source.png
+          python -m pip install --quiet Pillow
+          python - <<'PY'
+          from PIL import Image
+          image = Image.open('assets/icon-source.png').convert('RGBA')
+          image.thumbnail((1024, 1024), Image.Resampling.LANCZOS)
+          canvas = Image.new('RGBA', (1024, 1024), '#071b2b')
+          canvas.alpha_composite(image, ((1024-image.width)//2, (1024-image.height)//2))
+          canvas.save('assets/icon.png')
+          PY
+
+      - name: Generate Android platform and app icons
+        run: |
+          npx cap add android
+          npx capacitor-assets generate --android
+          npx cap sync android
+
+      - name: Set Android app label and permissions
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          p = Path('android/app/src/main/res/values/strings.xml')
+          s = p.read_text()
+          import re
+          if re.search(r'<string name="app_name">.*?</string>', s):
+              s = re.sub(r'<string name="app_name">.*?</string>', '<string name="app_name">NearKart Rider</string>', s)
+          else:
+              s = s.replace('</resources>', '    <string name="app_name">NearKart Rider</string>\n</resources>')
+          p.write_text(s)
+          manifest = Path('android/app/src/main/AndroidManifest.xml')
+          m = manifest.read_text()
+          permissions = [
+              '  <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />',
+              '  <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />',
+              '  <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />'
+          ]
+          for permission in permissions:
+              name = permission.split('"')[1]
+              if name not in m:
+                  m = m.replace('<application', permission + '\n    <application', 1)
+          manifest.write_text(m)
+          PY
+
+      - name: Build debug APK
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleDebug
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: NearKart-Rider-debug-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
