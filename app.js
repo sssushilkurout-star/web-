@@ -16,20 +16,20 @@ async function rpc(name,args={}){if(!db)throw new Error("Secure connection unava
 function showSignedOut(message=""){
  currentUser=null;riderProfile=null;shopRows=[];deliveryRows=[];
  if(refreshHandle)clearInterval(refreshHandle);refreshHandle=null;
- $("#sidebarRiderName").textContent="Rider account";$("#sidebarRiderStatus").textContent="Sign in to continue";$("#sidebarAvatar").textContent="RK";$("#topAvatar").textContent="RK";$("#signOutBtn").classList.add("hidden");
+ $("#sidebarRiderName").textContent="Rider account";$("#sidebarRiderStatus").textContent="Sign in to continue";$("#sidebarAvatar").textContent="RK";$("#topAvatar").textContent="RK";$("#signOutBtn").classList.add("hidden");$("button.nav[data-page=auth]").classList.remove("hidden");$(".mobile-tab").forEach(b=>b.classList.remove("active"));
  $("#onlineToggle").disabled=true;$("#onlineTitle").textContent="Sign in to go online";$("#onlineSub").textContent="Your availability is shared only after a shop approves your rider profile.";
  $("#homeShops").innerHTML="";$("#requestShops").innerHTML="";$("#lockedDelivery").classList.remove("hidden");$("#activeDelivery").classList.add("hidden");$("#activeDelivery").innerHTML="";
  if(message)$("#authMessage").textContent=message;navigate("auth");
 }
-function showSignedIn(){
- $("#signOutBtn").classList.remove("hidden");
+function showSignedIn(goHome=true){
+ $("#signOutBtn").classList.remove("hidden");$("button.nav[data-page=auth]").classList.add("hidden");
  $("#sidebarRiderName").textContent=riderProfile?.name||"NearKart Rider";
  $("#sidebarRiderStatus").textContent=(riderProfile?.rider_code||"Rider profile")+" · "+(riderProfile?.verification_status||"pending");
  $("#sidebarAvatar").textContent=initials(riderProfile?.name);$("#topAvatar").textContent=initials(riderProfile?.name);
  $("#homeGreeting").textContent="Good day, "+(riderProfile?.name?.split(" ")[0]||"Rider")+" 👋";
- $("#profileName").value=riderProfile?.name||"";$("#profilePhone").value=riderProfile?.phone||"";$("#profileEmail").value=riderProfile?.email||currentUser?.email||"";
- $("#profileVehicle").value=riderProfile?.vehicle_type||"";$("#profileVehicleNumber").value=riderProfile?.vehicle_number||"";
- $("#profileSummaryName").textContent=riderProfile?.name||"NearKart Rider";$("#profileSummaryMeta").textContent=(riderProfile?.rider_code||"Rider ID pending")+" · "+(riderProfile?.email||currentUser?.email||"");
+ if(document.activeElement!==$("#profileName"))$("#profileName").value=riderProfile?.name||"";if(document.activeElement!==$("#profilePhone"))$("#profilePhone").value=riderProfile?.phone||"";if(document.activeElement!==$("#profileEmail"))$("#profileEmail").value=riderProfile?.email||currentUser?.email||"";
+ if(document.activeElement!==$("#profileVehicle"))$("#profileVehicle").value=riderProfile?.vehicle_type||"";if(document.activeElement!==$("#profileVehicleNumber"))$("#profileVehicleNumber").value=riderProfile?.vehicle_number||"";
+ $("#profileSummaryName").textContent=riderProfile?.name||"NearKart Rider";$("#profileSummaryMeta").textContent=(riderProfile?.rider_code||"Rider ID pending")+" · "+(riderProfile?.email||currentUser?.email||"");$("#profileAvatar").textContent=initials(riderProfile?.name);$("#profileStatus").textContent=verified?"Verified rider":"Approval pending";$("#profileStatus").className="pill "+(verified?"green-pill":"amber-pill");
  const verified=riderProfile?.verification_status==="verified";
  $("#onlineToggle").disabled=!verified;$("#onlineCard").classList.toggle("is-online",!!riderProfile?.online_status);
  $("#onlineTitle").textContent=riderProfile?.online_status?"You're online":verified?"You're offline":"Shop approval required";
@@ -38,7 +38,7 @@ function showSignedIn(){
  $("#ratingValue").textContent=Number(riderProfile?.rating_count||0)>0?Number(riderProfile.rating).toFixed(1)+" ★":"New";
  $("#ratingCaption").textContent=Number(riderProfile?.rating_count||0)+" buyer ratings";
  $("#completedCount").textContent=String(riderProfile?.completed_deliveries||0);$("#completedStat").textContent=String(riderProfile?.completed_deliveries||0);
- $("#cancelledStat").textContent=String(riderProfile?.cancelled_deliveries||0);navigate("home");
+ $("#cancelledStat").textContent=String(riderProfile?.cancelled_deliveries||0);if(goHome)navigate("home");
 }
 async function hydrateSession(user){
  currentUser=user;
@@ -66,7 +66,7 @@ async function refreshLive(first=false){
   riderProfile=p;shopRows=Array.isArray(shops)?shops:[];deliveryRows=Array.isArray(orders)?orders:[];
   const active=deliveryRows.filter(x=>["accepted","preparing","out_for_delivery"].includes(x.status)),ids=new Set(active.map(x=>x.order_id));
   if(!first&&[...ids].some(id=>!previousActiveIds.has(id))){toast("A new delivery has been assigned to you.");$("#bellBtn").classList.add("has-update")}
-  previousActiveIds=ids;showSignedIn();renderShops();renderDeliveries();renderHistory();
+  previousActiveIds=ids;showSignedIn(false);renderShops();renderDeliveries();renderHistory();
  }catch(e){toast(e.message||"Couldn't refresh live rider information.")}
 }
 function renderShops(){
@@ -143,7 +143,7 @@ $("#onlineToggle").addEventListener("click",async()=>{
  try{const next=!riderProfile.online_status;await rpc("rider_set_online_status",{p_online:next});riderProfile.online_status=next;showSignedIn();toast(next?"You are now online.":"You are now offline.")}
  catch(e){toast(e.message||"Unable to change availability.")}
 });
-$("#locBtn").addEventListener("click",updateLocation);
+$("#locBtn").addEventListener("click",updateLocation);\n$("#refreshShops").addEventListener("click",()=>refreshLive(false));
 $("#bellBtn").addEventListener("click",async()=>{$("#bellBtn").classList.remove("has-update");await refreshLive(false);toast("Your delivery assignments are up to date.")});
 $("#modalClose").addEventListener("click",closeModal);$("#modalOk").addEventListener("click",closeModal);
 $("#modal").addEventListener("click",e=>{if(e.target.id==="modal")closeModal()});
