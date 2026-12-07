@@ -82,16 +82,28 @@ jobs:
           from pathlib import Path
           import re
           styles = list(Path('android/app/src/main/res').glob('values*/styles.xml'))
+          launch_styles = 0
           for path in styles:
               source = path.read_text()
               if 'NoActionBarLaunch' not in source and 'LaunchTheme' not in source:
                   continue
-              source = re.sub(r'<item name="windowSplashScreenBackground">.*?</item>', '<item name="windowSplashScreenBackground">#073DBB</item>', source, flags=re.S)
-              source = re.sub(r'<item name="windowSplashScreenAnimatedIcon">.*?</item>', '<item name="windowSplashScreenAnimatedIcon">@android:color/transparent</item>', source, flags=re.S)
-              source = re.sub(r'<item name="android:windowBackground">.*?</item>', '<item name="android:windowBackground">#073DBB</item>', source, flags=re.S)
-              if 'windowSplashScreenBackground' not in source:
-                  source = source.replace('</style>', '        <item name="windowSplashScreenBackground">#073DBB</item>\\n        <item name="windowSplashScreenAnimatedIcon">@android:color/transparent</item>\\n        <item name="postSplashScreenTheme">@style/AppTheme.NoActionBar</item>\\n    </style>', 1)
+              launch_styles += 1
+              values = {
+                  'windowSplashScreenBackground': '#073DBB',
+                  'windowSplashScreenAnimatedIcon': '@android:color/transparent',
+                  'postSplashScreenTheme': '@style/AppTheme.NoActionBar',
+                  'android:windowBackground': '#073DBB',
+              }
+              for name, value in values.items():
+                  pattern = r'<item name="' + re.escape(name) + r'">.*?</item>'
+                  item = '<item name="' + name + '">' + value + '</item>'
+                  if re.search(pattern, source, flags=re.S):
+                      source = re.sub(pattern, item, source, count=1, flags=re.S)
+                  else:
+                      source = source.replace('</style>', '        ' + item + chr(10) + '    </style>', 1)
               path.write_text(source)
+          if not launch_styles:
+              raise SystemExit('Could not find the generated Android launch theme.')
           PY
 
       - name: Set Android app label and permissions
