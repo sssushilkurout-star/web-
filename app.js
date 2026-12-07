@@ -141,7 +141,7 @@ $("#todayLabel").textContent=new Intl.DateTimeFormat("en-IN",{weekday:"short",da
 $("#authForm").addEventListener("submit",handleAuth);$$("[data-auth]").forEach(b=>b.addEventListener("click",()=>setAuthMode(b.dataset.auth)));
 $("#onlineToggle").addEventListener("click",async()=>{
  if(!currentUser||!riderProfile)return toast("Sign in first.");
- try{const next=!riderProfile.online_status;await rpc("rider_set_online_status",{p_online:next});riderProfile.online_status=next;showSignedIn();toast(next?"You are now online.":"You are now offline.")}
+ try{const next=!riderProfile.online_status;await rpc("rider_set_online_status",{p_online:next});riderProfile.online_status=next;showSignedIn(false);toast(next?"You are now online.":"You are now offline.")}
  catch(e){toast(e.message||"Unable to change availability.")}
 });
 $("#locBtn").addEventListener("click",updateLocation);
@@ -164,7 +164,7 @@ document.addEventListener("click",async e=>{
 });
 $("#profileForm").addEventListener("submit",async e=>{
  e.preventDefault();if(!currentUser)return;const b=$("#saveProfile");b.disabled=true;
- try{await rpc("rider_register_profile",{p_name:$("#profileName").value.trim(),p_phone:$("#profilePhone").value.trim(),p_vehicle_type:$("#profileVehicle").value||null,p_vehicle_number:$("#profileVehicleNumber").value.trim()||null});riderProfile=await rpc("rider_get_my_profile");showSignedIn();toast("Rider profile updated.")}
+ try{await rpc("rider_register_profile",{p_name:$("#profileName").value.trim(),p_phone:$("#profilePhone").value.trim(),p_vehicle_type:$("#profileVehicle").value||null,p_vehicle_number:$("#profileVehicleNumber").value.trim()||null});riderProfile=await rpc("rider_get_my_profile");showSignedIn(false);toast("Rider profile updated.")}
  catch(err){$("#profileMsg").textContent=err.message||"Profile update failed."}finally{b.disabled=false}
 });
 $("#supportContact").addEventListener("click",()=>openModal("NearKart Rider support","Support contact details will appear here once NearKart configures its rider support channel."));
