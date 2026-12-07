@@ -1,49 +1,43 @@
 # NearKart Rider
 
-Responsive, mobile-first rider portal frontend for the NearKart delivery partner workflow.
+NearKart Rider is the delivery-partner app for NearKart. It uses the same Supabase Auth project and delivery database as the main NearKart Buyer/Seller app.
 
-## Current status
-This is a **static frontend preview**. It is not connected to Supabase or another backend yet.
+## Live features
 
-### Screens included
-- Rider overview and Online / Offline UI
-- Nearby shops and delivery request UI
-- Seller-approval locked delivery details
-- Post-approval pickup and buyer address sections
-- Delivery earning and demo QR placeholder
-- Seller-approved Khata visibility state
-- Pickup confirmation and buyer OTP entry UI
-- Earnings/history, rider profile, help and support
+- Email + password rider sign-up and sign-in using Supabase Auth.
+- Rider account role is checked against the server-side `profiles.role`; Buyer/Seller accounts cannot use the Rider app as a shortcut.
+- Rider profile, unique Rider ID, vehicle details, seller approval status, buyer rating and completed delivery count.
+- Nearby active shops with distance when the rider shares device location.
+- Rider request to join a shop; seller approval is required before the rider can go online.
+- Online / Offline status stored in Supabase.
+- Assigned deliveries only: pickup shop, buyer delivery address and contact details are returned only for the rider assigned to that order.
+- Pickup confirmation and buyer delivery OTP verification on the server.
+- Five incorrect OTP attempts maximum; successful verification marks the order delivered.
+- In-app refresh checks for new assignments every 20 seconds while the app is open.
+- Delivery history and buyer ratings.
 
-### Privacy flow
-Before seller approval, the rider sees only shop name, approximate distance and request availability. Product names, item count, buyer details and order price are hidden. After the seller approves and assigns a rider, the assigned rider can see permitted pickup/drop-off and payment instructions.
+## Security and privacy
 
-## Preview notes
-All shop cards, amounts, addresses, QR artwork, Khata state and OTP interactions are demonstration data. The OTP `123456` is only a local UI demonstration and is **not secure verification**. Do not use this preview for real deliveries or payments.
+- The app contains only the Supabase publishable key. No service-role or secret key is included in the client.
+- Rider data and delivery actions are accessed through authenticated RPCs with server-side user/role/assignment checks.
+- Rider profile tables and OTP secrets are not directly exposed to the client.
+- The buyer shares the delivery OTP only after receiving the parcel.
+- Location is requested only when the rider taps Update. The app stores the coordinates to calculate approximate shop distance.
 
-To preview the seller-approved screen, open the browser console and run:
-```js
-demoSellerApproval()
-```
+## Not yet connected
 
-## Required backend integration before production
-1. Rider authentication, registration and identity/document verification.
-2. Secure rider availability and permission-scoped location updates.
-3. Nearby-shop/order opportunity feed that returns no product/order-value/buyer data before assignment.
-4. Seller-controlled rider approval/assignment and server-side authorization.
-5. Assigned-order detail endpoint for pickup/drop-off and delivery earnings.
-6. Seller-authorized QR/UPI and Khata payment instructions; never fabricate payment QR data.
-7. Server-generated, expiring, one-time buyer delivery OTP; rider submits OTP for server verification. Only successful verification can mark an order delivered.
-8. Push/realtime notifications, maps/navigation, earnings ledger, trip history and support ticket handling.
+- Native push notifications (the current app refreshes assignments in-app while open).
+- Rider commission, payout and bank settlement ledger (no earnings are fabricated).
+- Document/KYC upload and admin verification workflow.
+- Background location tracking and in-app turn-by-turn maps.
+- In-app support ticket submission.
 
-## Run
-Open `index.html` locally or deploy this static repository using GitHub Pages or another static host.
+## Android build
 
+The Android wrapper uses Capacitor with app ID `com.nearkart.rider` and display name **NearKart Rider**.
 
-## Android APK build
+The GitHub Actions workflow builds a debug APK on source changes to `main` or by manual workflow dispatch. After a successful run, open **Actions → Build NearKart Rider APK → Artifacts** and download `NearKart-Rider-debug-apk`. This is a testing APK, not a signed Play Store release.
 
-The Android wrapper uses Capacitor with app ID `com.nearkart.rider` and display name **NearKart Rider**. The GitHub Actions workflow builds a debug APK whenever the Android app source or build configuration changes on `main`, or when manually dispatched.
+## Run locally
 
-After a successful run, open **Actions → Build NearKart Rider APK → Artifacts** and download `NearKart-Rider-debug-apk`. This is a debug/testing APK, not a signed Play Store release.
-
-The build packages the current static preview. Demo OTP, sample shops, earnings, and payment information remain demonstration-only. Real rider authentication, order assignment, OTP verification, push notifications and payments require backend integration before production use. No Supabase connection is configured in this build.
+Open `index.html` in a local web server (not a `file://` URL), or use the repository's GitHub Pages/static hosting setup. Supabase Auth and database access require internet connectivity.
