@@ -1,0 +1,18 @@
+{
+  "name": "nearkart-rider",
+  "version": "1.0.0",
+  "private": true,
+  "description": "NearKart Rider Android application",
+  "scripts": {
+    "android:sync": "cap sync android",
+    "android:open": "cap open android"
+  },
+  "dependencies": {
+    "@capacitor/android": "7.4.3",
+    "@capacitor/core": "7.4.3"
+  },
+  "devDependencies": {
+    "@capacitor/assets": "3.0.5",
+    "@capacitor/cli": "7.4.3"
+  }
+}
