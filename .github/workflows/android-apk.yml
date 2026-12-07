@@ -131,7 +131,7 @@ jobs:
                   m = m.replace('<application', permission + '\n    <application', 1)
           # Register the Rider-only Supabase email confirmation callback.
           import re
-          activity = re.search(r'<activity\\b[^>]*>', m)
+          activity = re.search(r'<activity\b[^>]*>', m)
           if not activity:
               raise SystemExit('Could not find the Android launcher activity for Rider deep links.')
           intent_filter = '''
