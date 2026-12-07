@@ -1,6 +1,6 @@
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const shops=[{name:"Maa Tarini Grocery",distance:"0.8 km away",area:"Unit 4 Market area",icon:"🏪"},{name:"Fresh Basket Store",distance:"1.4 km away",area:"Bapuji Nagar",icon:"🥬"},{name:"City Daily Needs",distance:"2.1 km away",area:"Saheed Nagar",icon:"🛍️"},{name:"Sahoo General Store",distance:"2.7 km away",area:"Rasulgarh",icon:"🏬"}];
-let online=false,requested=new Set(),completed=0;
+let online=false,requested=new Set(),dismissed=new Set(),completed=0;
 function toast(msg){const t=$("#toast");t.textContent=msg;t.classList.add("show");clearTimeout(window.toastTimer);window.toastTimer=setTimeout(()=>t.classList.remove("show"),2600)}
 function openModal(title,msg){$("#modalTitle").textContent=title;$("#modalText").textContent=msg;$("#modal").classList.remove("hidden")}
 function closeModal(){$("#modal").classList.add("hidden")}
@@ -9,7 +9,14 @@ $$(".nav").forEach(b=>b.addEventListener("click",()=>navigate(b.dataset.page)));
 $$("[data-goto]").forEach(b=>b.addEventListener("click",()=>navigate(b.dataset.goto)));
 $("#menuBtn").addEventListener("click",()=>$(".sidebar").classList.toggle("open"));
 $("#todayLabel").textContent=new Intl.DateTimeFormat("en-IN",{weekday:"short",day:"numeric",month:"short"}).format(new Date()).toUpperCase();
-function renderShops(){const make=(shop,i)=>'<article class="shop-card"><div class="shop-icon">'+shop.icon+'</div><div class="shop-info"><b>'+shop.name+'</b><small class="distance">'+shop.distance+'</small><small>'+shop.area+'</small></div><button class="shop-action" data-request="'+i+'" '+(requested.has(i)?"disabled":"")+'>'+(requested.has(i)?"Request sent":"Request delivery")+'</button></article>';const html=shops.map(make).join("");$("#homeShops").innerHTML=html;$("#requestShops").innerHTML=html;$$("[data-request]").forEach(btn=>btn.addEventListener("click",()=>{const i=Number(btn.dataset.request);requested.add(i);renderShops();toast("Delivery request sent to "+shops[i].name);openModal("Request sent to seller","You have requested this delivery opportunity. The shop will review your rider profile. Pickup, buyer and payment details remain hidden until the seller approves and assigns the delivery.")}));$("#requestBadge").textContent=shops.length-requested.size}
+function renderShops(){
+ const make=(shop,i)=>dismissed.has(i)?"":'<article class="shop-card"><div class="shop-icon">'+shop.icon+'</div><div class="shop-info"><b>'+shop.name+'</b><small class="distance">'+shop.distance+'</small><small>'+shop.area+'</small></div><div class="shop-actions"><button class="shop-action" data-request="'+i+'" '+(requested.has(i)?"disabled":"")+'>'+(requested.has(i)?"Request sent":"Request delivery")+'</button><button class="skip-action" data-skip="'+i+'">Skip</button></div></article>';
+ const html=shops.map(make).join("");
+ $("#homeShops").innerHTML=html;$("#requestShops").innerHTML=html;
+ $$("[data-request]").forEach(btn=>btn.addEventListener("click",()=>{const i=Number(btn.dataset.request);requested.add(i);renderShops();toast("Delivery request sent to "+shops[i].name);openModal("Request sent to seller","You have requested this delivery opportunity. The shop will review your rider profile. Pickup, buyer and payment details remain hidden until the seller approves and assigns the delivery.")}));
+ $$("[data-skip]").forEach(btn=>btn.addEventListener("click",()=>{dismissed.add(Number(btn.dataset.skip));renderShops();toast("Shop request dismissed.")}));
+ $("#requestBadge").textContent=shops.length-requested.size-dismissed.size;
+}
 renderShops();
 $("#onlineToggle").addEventListener("click",()=>{online=!online;$("#onlineCard").classList.toggle("is-online",online);$("#onlineTitle").textContent=online?"You're online":"You're offline";$("#onlineSub").textContent=online?"You're available for nearby delivery opportunities.":"Go online when you're ready to receive delivery requests.";toast(online?"You are now online (demo)":"You are now offline (demo)")});
 $("#locBtn").addEventListener("click",()=>{if(!navigator.geolocation){toast("Location is not available in this browser.");return}$("#areaLabel").textContent="Getting location…";navigator.geolocation.getCurrentPosition(pos=>{$("#areaLabel").textContent=pos.coords.latitude.toFixed(3)+", "+pos.coords.longitude.toFixed(3);toast("Location read on this device. Not sent to a server.")},()=>{$("#areaLabel").textContent="Location permission unavailable";toast("Allow location access to use this feature.")},{enableHighAccuracy:true,timeout:10000})});
