@@ -26,3 +26,8 @@ $("#reportIssue").addEventListener("click",()=>openModal("Report an issue","Supp
 // Preview-only helper to inspect the seller-approved rider screen.
 window.demoSellerApproval=unlockDemo;
 document.addEventListener("keydown",e=>{if(e.key==="Escape")closeModal()});
+
+let authMode="login";
+$$("[data-auth]").forEach(btn=>btn.addEventListener("click",()=>{authMode=btn.dataset.auth;$$("[data-auth]").forEach(x=>x.classList.toggle("active",x===btn));$("#nameField").classList.toggle("hidden",authMode!=="register");$("#authSubmit").textContent=authMode==="login"?"Continue to rider app":"Create demo account";}));
+$("#authForm").addEventListener("submit",e=>{e.preventDefault();$("#authMessage").textContent="Demo only: no account was created and no credentials were sent. Backend authentication is not connected.";toast("Authentication is a preview only.");navigate("home")});
+$("#demoApprove")?.addEventListener("click",unlockDemo);
