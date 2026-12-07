@@ -38,3 +38,12 @@ demoSellerApproval()
 
 ## Run
 Open `index.html` locally or deploy this static repository using GitHub Pages or another static host.
+
+
+## Android APK build
+
+The Android wrapper uses Capacitor with app ID `com.nearkart.rider` and display name **NearKart Rider**. The GitHub Actions workflow builds a debug APK whenever the Android app source or build configuration changes on `main`, or when manually dispatched.
+
+After a successful run, open **Actions → Build NearKart Rider APK → Artifacts** and download `NearKart-Rider-debug-apk`. This is a debug/testing APK, not a signed Play Store release.
+
+The build packages the current static preview. Demo OTP, sample shops, earnings, and payment information remain demonstration-only. Real rider authentication, order assignment, OTP verification, push notifications and payments require backend integration before production use. No Supabase connection is configured in this build.
