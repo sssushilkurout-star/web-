@@ -84,3 +84,96 @@ body.signed-out .sidebar nav .nav[data-page="auth"]{background:#12364a;color:#ff
  .auth-card{padding:17px 14px}
  .mobile-tab{font-size:8px}
 }
+
+
+/* NearKart original deep-blue and cyan theme */
+:root{
+  --navy:#10366d;
+  --green:#23c7df;
+  --ink:#eaf4ff;
+  --muted:#a9bfd9;
+  --line:#24466f;
+  --bg:#06162f;
+}
+html,body{background:#06162f;color:#eaf4ff}
+.sidebar{background:#0b2d5c;color:#f4f8ff;border-right:1px solid #24466f}
+.brand-mark{background:#123e78;color:#eafaff}
+.green,.eyebrow{color:#55d9eb}
+.rider-mini{border-color:#31547d;background:#0e3568}
+.rider-mini small,.version{color:#a8bfdc}
+.nav{color:#b7cbe3}
+.nav.active,.nav:hover{background:#164b80;color:#fff;box-shadow:inset 3px 0 #28d3e8}
+.privacy-mini{background:#103b68;color:#59d9e8}
+.privacy-mini b{color:#f1f8ff}
+.privacy-mini small{color:#bdd0e5}
+main{background:#06162f}
+.topbar{background:#10366d;border-color:#244c7b;color:#f5f9ff}
+.menu,.bell{color:#f4f8ff}
+.location>span{background:#123f72;color:#50d9e9}
+.location small{color:#a9c1dc}
+.location b{color:#fff}
+.top-actions .avatar,.avatar{background:#1b4a7b;color:#e7f7ff}
+.content{color:#eaf4ff}
+h1,h2,h3,.section-head h2,.form-card h3{color:#f0f7ff}
+.muted{color:#b0c3d9}
+.date,.stats article,.shop-card,.delivery-card,.payment-card,.status-card,.form-card,.faq,.profile-card,.support-grid article,.locked,.empty,.history-row,.live-delivery-card{
+ background:#102b50;color:#edf6ff;border-color:#294b73;box-shadow:0 8px 24px rgba(0,0,0,.12)
+}
+.stats small,.stats em,.shop-info small,.journey small,.locked p,.empty p,.support-grid p,.faq details p,.history-row small{color:#a9bfd6}
+.stat-icon.mint{background:#123f70;color:#53d9e8}
+.stat-icon.blue{background:#173e70;color:#8dcaff}
+.stat-icon.amber{background:#4a3a27;color:#ffd28a}
+.online-card,.earnings-total{background:linear-gradient(110deg,#10366d,#123f63);border:1px solid #28617f}
+.privacy-banner{background:#103b59;border-color:#21617c;color:#64ddec}
+.privacy-banner p,.privacy-banner b{color:#d3f4fb}
+.shop-icon,.lock-icon,.profile-avatar{background:#153e6c;color:#57d8e9}
+.shop-action{background:#123e69;border-color:#28738c;color:#70e5f1}
+.journey{background:#102b50;border-color:#294b73}
+.journey i{background:#164c75;color:#6be2ed}
+.pill.green-pill{background:#124d68;color:#7ce9ed}
+.pill.amber-pill{background:#4c3b25;color:#ffda99}
+.filter-row input,.shop-search-row input,.form-card input,.form-card select,.otp-row input{
+ background:#0a2141;color:#f2f8ff;border-color:#31547a
+}
+.form-card input::placeholder,.shop-search-row input::placeholder,.otp-row input::placeholder{color:#8ea9c7}
+.form-card label{color:#c5d7ea}
+.primary{background:#13b9d0;color:#04213b}
+.primary:hover{background:#37d3e5}
+.text-btn{color:#55d9eb}
+.auth-tabs{background:#0b2344}
+.auth-tab{color:#b7cbe1}
+.auth-tab.active{background:#164d7c;color:#fff}
+.earnings-total span,.earnings-total small{color:#c2d9e8}
+.payment-card strong{color:#5be0ec}
+.khata{background:#102f57;border-color:#28527a;color:#a9d9ff}
+.khata small{color:#b5cde4}
+.otp-box{background:#0c2849;border-color:#28527a}
+.otp-box p,.otp-box>small{color:#bdd0e4}
+.faq details{border-color:#294b73}
+.faq summary{color:#edf6ff}
+footer{color:#91aaca}
+.mobile-nav{background:#0b2345;border-color:#24466f;box-shadow:0 -8px 28px rgba(0,0,0,.25)}
+.mobile-tab{color:#a9bfd8}
+.mobile-tab.active{color:#56dbea;background:#12446f;box-shadow:inset 0 0 0 1px #2c8aa4}
+.mobile-tab:focus-visible,.nav:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible{outline-color:#55ddeb}
+.toggle{background:#315477}
+.is-online .toggle{background:#19bed2}
+.progress span{color:#b3c7df}
+.progress i{background:#173b62;color:#d4e7f8}
+.progress .done i{background:#155a70;color:#7debf1}
+.order-items-summary{background:#0d294a;color:#edf6ff}
+.order-items-summary p{color:#bfd0e4}
+.route-point small{color:#a8c0d9}
+.route-point p{color:#c1d1e2}
+.route-line{border-color:#45658a}
+.locked .primary{margin-top:4px}
+.modal{background:#102b50;color:#f0f7ff;border:1px solid #31547a}
+.modal p{color:#bdd0e4}
+.close{color:#c5d8ec}
+.modal-icon{background:#124b68;color:#68e5ee}
+.toast{background:#123b68;color:#f4fbff;border:1px solid #34718c}
+@media(max-width:700px){
+ .topbar{background:#10366d}
+ .mobile-nav{background:#0b2345}
+ .content{background:#06162f}
+}
