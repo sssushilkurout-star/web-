@@ -1,43 +1,177 @@
-const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
-const shops=[{name:"Maa Tarini Grocery",distance:"0.8 km away",area:"Unit 4 Market area",icon:"🏪"},{name:"Fresh Basket Store",distance:"1.4 km away",area:"Bapuji Nagar",icon:"🥬"},{name:"City Daily Needs",distance:"2.1 km away",area:"Saheed Nagar",icon:"🛍️"},{name:"Sahoo General Store",distance:"2.7 km away",area:"Rasulgarh",icon:"🏬"}];
-let online=false,requested=new Set(),dismissed=new Set(),completed=0;
-function toast(msg){const t=$("#toast");t.textContent=msg;t.classList.add("show");clearTimeout(window.toastTimer);window.toastTimer=setTimeout(()=>t.classList.remove("show"),2600)}
-function openModal(title,msg){$("#modalTitle").textContent=title;$("#modalText").textContent=msg;$("#modal").classList.remove("hidden")}
+const $ = (s) => document.querySelector(s);
+const $$ = (s) => [...document.querySelectorAll(s)];
+const SUPABASE_URL = "https://mfdiicegsgbcbvyeuxgi.supabase.co";
+const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_I_ypFDUGPQdtct0U5FMhAQ_02rIepBx";
+const db = window.supabase?.createClient ? window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
+  auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false }
+}) : null;
+let currentUser = null, riderProfile = null, shopRows = [], deliveryRows = [], previousActiveIds = new Set(), refreshHandle = null, shopSearchTimer = null;
+const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const initials = n => String(n || "Rider").trim().split(/\s+/).slice(0,2).map(x => x[0] || "").join("").toUpperCase();
+function toast(m){const n=$("#toast");if(!n)return;n.textContent=m;n.classList.add("show");clearTimeout(window.toastTimer);window.toastTimer=setTimeout(()=>n.classList.remove("show"),3000)}
+function openModal(t,m){$("#modalTitle").textContent=t;$("#modalText").textContent=m;$("#modal").classList.remove("hidden")}
 function closeModal(){$("#modal").classList.add("hidden")}
-function navigate(page){$(".page").forEach(p=>p.classList.toggle("active",p.id==="page-"+page));$(".nav").forEach(b=>b.classList.toggle("active",b.dataset.page===page));$(".mobile-tab").forEach(b=>b.classList.toggle("active",b.dataset.page===page));$(".sidebar").classList.remove("open");window.scrollTo({top:0,behavior:"smooth"})}
-$(".nav").forEach(b=>b.addEventListener("click",()=>navigate(b.dataset.page)));$(".mobile-tab").forEach(b=>b.addEventListener("click",()=>navigate(b.dataset.page)));
+function navigate(page){if(!currentUser&&page!=="auth")page="auth";$(".page").forEach(p=>p.classList.toggle("active",p.id==="page-"+page));$(".nav").forEach(b=>b.classList.toggle("active",b.dataset.page===page));$(".mobile-tab").forEach(b=>b.classList.toggle("active",b.dataset.page===page));$(".sidebar").classList.remove("open");window.scrollTo({top:0,behavior:"smooth"})}
+async function rpc(name,args={}){if(!db)throw new Error("Secure connection unavailable. Check your internet connection.");const {data,error}=await db.rpc(name,args);if(error)throw error;return data}
+function showSignedOut(message=""){
+ currentUser=null;riderProfile=null;shopRows=[];deliveryRows=[];
+ if(refreshHandle)clearInterval(refreshHandle);refreshHandle=null;
+ $("#sidebarRiderName").textContent="Rider account";$("#sidebarRiderStatus").textContent="Sign in to continue";$("#sidebarAvatar").textContent="RK";$("#topAvatar").textContent="RK";$("#signOutBtn").classList.add("hidden");
+ $("#onlineToggle").disabled=true;$("#onlineTitle").textContent="Sign in to go online";$("#onlineSub").textContent="Your availability is shared only after a shop approves your rider profile.";
+ $("#homeShops").innerHTML="";$("#requestShops").innerHTML="";$("#lockedDelivery").classList.remove("hidden");$("#activeDelivery").classList.add("hidden");$("#activeDelivery").innerHTML="";
+ if(message)$("#authMessage").textContent=message;navigate("auth");
+}
+function showSignedIn(){
+ $("#signOutBtn").classList.remove("hidden");
+ $("#sidebarRiderName").textContent=riderProfile?.name||"NearKart Rider";
+ $("#sidebarRiderStatus").textContent=(riderProfile?.rider_code||"Rider profile")+" · "+(riderProfile?.verification_status||"pending");
+ $("#sidebarAvatar").textContent=initials(riderProfile?.name);$("#topAvatar").textContent=initials(riderProfile?.name);
+ $("#homeGreeting").textContent="Good day, "+(riderProfile?.name?.split(" ")[0]||"Rider")+" 👋";
+ $("#profileName").value=riderProfile?.name||"";$("#profilePhone").value=riderProfile?.phone||"";$("#profileEmail").value=riderProfile?.email||currentUser?.email||"";
+ $("#profileVehicle").value=riderProfile?.vehicle_type||"";$("#profileVehicleNumber").value=riderProfile?.vehicle_number||"";
+ $("#profileSummaryName").textContent=riderProfile?.name||"NearKart Rider";$("#profileSummaryMeta").textContent=(riderProfile?.rider_code||"Rider ID pending")+" · "+(riderProfile?.email||currentUser?.email||"");
+ const verified=riderProfile?.verification_status==="verified";
+ $("#onlineToggle").disabled=!verified;$("#onlineCard").classList.toggle("is-online",!!riderProfile?.online_status);
+ $("#onlineTitle").textContent=riderProfile?.online_status?"You're online":verified?"You're offline":"Shop approval required";
+ $("#onlineSub").textContent=riderProfile?.online_status?"You can receive assignments from shops that approved your profile.":verified?"Go online when you're ready to receive delivery assignments.":"Request approval from a nearby shop. You can go online after the shop approves you.";
+ $("#verificationBadge").textContent=verified?"Verified rider":"Approval pending";$("#verificationBadge").className="pill "+(verified?"green-pill":"amber-pill");
+ $("#ratingValue").textContent=Number(riderProfile?.rating_count||0)>0?Number(riderProfile.rating).toFixed(1)+" ★":"New";
+ $("#ratingCaption").textContent=Number(riderProfile?.rating_count||0)+" buyer ratings";
+ $("#completedCount").textContent=String(riderProfile?.completed_deliveries||0);$("#completedStat").textContent=String(riderProfile?.completed_deliveries||0);
+ $("#cancelledStat").textContent=String(riderProfile?.cancelled_deliveries||0);navigate("home");
+}
+async function hydrateSession(user){
+ currentUser=user;
+ try{
+  let p=await rpc("rider_get_my_profile");
+  if(!p?.registered){
+   const m=user.user_metadata||{},name=m.full_name||m.name||"";
+   if(String(name).trim().length<2)throw new Error("Rider profile incomplete. Create a Rider account with your name and email.");
+   await rpc("rider_register_profile",{p_name:name,p_phone:m.phone||"",p_vehicle_type:m.vehicle_type||null,p_vehicle_number:m.vehicle_number||null});
+   p=await rpc("rider_get_my_profile");
+  }
+  riderProfile=p;showSignedIn();await refreshLive(true);
+  if(refreshHandle)clearInterval(refreshHandle);
+  refreshHandle=setInterval(()=>{if(document.visibilityState!=="hidden"&&currentUser)refreshLive(false)},20000);
+ }catch(e){await db.auth.signOut();showSignedOut(e.message||"This account is not registered as a NearKart Rider.");}
+}
+async function refreshLive(first=false){
+ if(!currentUser)return;
+ try{
+  const [p,shops,orders]=await Promise.all([
+   rpc("rider_get_my_profile"),
+   rpc("rider_list_available_shops",{p_search:$("#shopSearch")?.value?.trim()||null}),
+   rpc("rider_get_my_deliveries")
+  ]);
+  riderProfile=p;shopRows=Array.isArray(shops)?shops:[];deliveryRows=Array.isArray(orders)?orders:[];
+  const active=deliveryRows.filter(x=>["accepted","preparing","out_for_delivery"].includes(x.status)),ids=new Set(active.map(x=>x.order_id));
+  if(!first&&[...ids].some(id=>!previousActiveIds.has(id))){toast("A new delivery has been assigned to you.");$("#bellBtn").classList.add("has-update")}
+  previousActiveIds=ids;showSignedIn();renderShops();renderDeliveries();renderHistory();
+ }catch(e){toast(e.message||"Couldn't refresh live rider information.")}
+}
+function renderShops(){
+ const html=shopRows.map(s=>{
+  const st=s.request_status;let action;
+  if(st==="approved")action='<button class="shop-action" disabled>Approved</button>';
+  else if(st==="pending")action='<button class="shop-action" disabled>Request pending</button>';
+  else if(st==="suspended")action='<button class="shop-action" disabled>Access suspended</button>';
+  else action='<button class="shop-action" data-request-shop="'+esc(s.shop_id)+'">Request approval</button>';
+  const dist=s.distance_km==null?"Distance unavailable":s.distance_km+" km away";
+  const note=st==="approved"?"This shop has approved your rider profile.":st==="pending"?"Waiting for this shop to review your request.":st==="rejected"?"This shop declined the previous request.":"Request to work with this shop.";
+  return '<article class="shop-card"><div class="shop-icon">🏪</div><div class="shop-info"><b>'+esc(s.name)+'</b><small class="distance">'+esc(dist)+'</small><small>'+esc(s.area||s.address||s.category||"Nearby shop")+'</small><small class="shop-request-state">'+note+'</small></div><div class="shop-actions">'+action+'</div></article>';
+ }).join("");
+ const empty='<div class="empty"><b>No shops found</b><p>Try another shop or area name. Active delivery shops appear here.</p></div>';
+ $("#homeShops").innerHTML=html||empty;$("#requestShops").innerHTML=html||empty;
+ $("#requestBadge").textContent=String(shopRows.filter(x=>!["approved","pending","suspended"].includes(x.request_status)).length);
+}
+function renderDeliveries(){
+ const active=deliveryRows.filter(x=>["accepted","preparing","out_for_delivery"].includes(x.status));
+ if(!active.length){$("#lockedDelivery").classList.remove("hidden");$("#activeDelivery").classList.add("hidden");$("#activeDelivery").innerHTML="";return}
+ $("#lockedDelivery").classList.add("hidden");$("#activeDelivery").classList.remove("hidden");
+ $("#activeDelivery").innerHTML=active.map(o=>{
+  const items=Array.isArray(o.items)?o.items:[],itemText=items.length?items.map(i=>esc(i.name||i.product_name||i.title||"Item")+" × "+esc(i.quantity||i.qty||1)).join(" · "):"Confirm order items with the shop";
+  const picked=o.status==="out_for_delivery";
+  return '<article class="live-delivery-card"><div class="delivery-top"><span><small>ORDER REFERENCE</small><b>'+esc(o.order_id)+'</b></span><span class="pill '+(picked?"green-pill":"amber-pill")+'">'+(picked?"On the way":"Awaiting pickup")+'</span></div><div class="route"><div class="route-point"><i class="shop-dot"></i><div><small>PICK UP FROM SHOP</small><b>'+esc(o.shop_name)+'</b><p>'+esc(o.shop_address||o.shop_area||"Shop address shared by seller")+'</p><button class="text-btn" data-map="'+esc(o.shop_address||o.shop_name)+'">Navigate to shop ↗</button><p class="tiny muted">'+esc(o.shop_phone||"")+'</p></div></div><div class="route-line"></div><div class="route-point"><i class="buyer-dot"></i><div><small>DELIVER TO BUYER</small><b>'+esc(o.customer_name||"NearKart customer")+'</b><p>'+esc(o.customer_address||o.delivery_area||"Delivery address not available")+'</p><p>'+esc(o.customer_phone||"")+'</p><button class="text-btn" data-map="'+esc(o.customer_address||o.delivery_area||"")+'">Navigate to buyer ↗</button></div></div></div><div class="order-items-summary"><b>Order items</b><p>'+itemText+'</p></div>'+
+  (picked?'<div class="otp-box"><label>Buyer delivery OTP</label><p>Ask the buyer for the OTP only after handing over the parcel.</p><div class="otp-row"><input data-otp-for="'+esc(o.order_id)+'" inputmode="numeric" maxlength="6" placeholder="Enter 6-digit OTP"><button class="primary" data-verify-order="'+esc(o.order_id)+'">Verify & finish</button></div><small>Five incorrect attempts are allowed. Never ask for OTP before handing over the parcel.</small></div>':'<div class="pickup-action"><p class="tiny muted">Confirm pickup only after collecting the parcel from the shop.</p><button class="primary full" data-pickup-order="'+esc(o.order_id)+'">Confirm parcel picked up</button></div>')+'</article>';
+ }).join("");
+}
+function renderHistory(){
+ const completed=deliveryRows.filter(x=>x.status==="delivered");$("#completedCount").textContent=String(completed.length);$("#completedStat").textContent=String(completed.length);
+ $("#earningsTotal").textContent="Payout setup pending";$("#earningsNote").textContent="Rider payout/commission ledger is not connected yet. No estimated earnings are shown.";
+ const html=completed.slice(0,30).map(o=>'<article class="history-row"><div><b>'+esc(o.shop_name||"NearKart shop")+'</b><small>Order '+esc(o.order_id)+' · '+esc(new Date(o.created_at).toLocaleDateString("en-IN"))+'</small></div><span class="pill green-pill">Delivered</span></article>').join("");
+ $("#historyList").innerHTML=html||'<div class="empty">▤<b>No completed deliveries yet</b><p>Your verified completed trips will appear here.</p></div>';
+}
+function setAuthMode(mode){
+ const reg=mode==="register";$$("[data-auth]").forEach(x=>x.classList.toggle("active",x.dataset.auth===mode));
+ ["nameField","phoneField","vehicleField","vehicleNumberField"].forEach(id=>$("#"+id).classList.toggle("hidden",!reg));
+ $("#authSubmit").textContent=reg?"Create rider account":"Sign in securely";$("#authPassword").autocomplete=reg?"new-password":"current-password";
+}
+async function handleAuth(e){
+ e.preventDefault();if(!db)return toast("Supabase connection unavailable.");
+ const mode=$("[data-auth].active")?.dataset.auth||"login",email=$("#authEmail").value.trim().toLowerCase(),password=$("#authPassword").value,button=$("#authSubmit");
+ button.disabled=true;button.textContent="Please wait…";$("#authMessage").textContent="";
+ try{
+  if(mode==="register"){
+   const name=$("#authName").value.trim(),phone=$("#authPhone").value.trim(),vehicle=$("#authVehicle").value,vehicleNumber=$("#authVehicleNumber").value.trim();
+   if(name.length<2)throw new Error("Enter your full name.");if(!phone)throw new Error("Enter your mobile number.");if(!vehicle)throw new Error("Select your vehicle type.");
+   const {data,error}=await db.auth.signUp({email,password,options:{data:{role:"rider",full_name:name,phone,vehicle_type:vehicle,vehicle_number:vehicleNumber}}});
+   if(error)throw error;
+   if(!data.session){$("#authMessage").textContent="Account created. Check your email and verify it, then return here to sign in.";toast("Email verification required.");return}
+   await hydrateSession(data.user);
+  }else{
+   const {data,error}=await db.auth.signInWithPassword({email,password});if(error)throw error;await hydrateSession(data.user);
+  }
+ }catch(error){$("#authMessage").textContent=error.message||"Unable to sign in. Please try again.";toast(error.message||"Authentication failed.")}
+ finally{button.disabled=false;button.textContent=mode==="register"?"Create rider account":"Sign in securely"}
+}
+async function updateLocation(){
+ if(!currentUser)return;if(!navigator.geolocation)return toast("Location is not supported on this device.");
+ $("#areaLabel").textContent="Getting location…";
+ navigator.geolocation.getCurrentPosition(async pos=>{
+  try{await rpc("rider_update_location",{p_latitude:pos.coords.latitude,p_longitude:pos.coords.longitude});$("#areaLabel").textContent="Location updated";toast("Approximate location updated.");await refreshLive(false)}
+  catch(e){$("#areaLabel").textContent="Location not saved";toast(e.message||"Couldn't update location.")}
+ },err=>{$("#areaLabel").textContent="Location permission unavailable";toast(err.message||"Allow location access to find nearby shops.")},{enableHighAccuracy:true,timeout:12000,maximumAge:60000});
+}
+$(".nav").forEach(b=>b.addEventListener("click",()=>navigate(b.dataset.page)));
+$(".mobile-tab").forEach(b=>b.addEventListener("click",()=>navigate(b.dataset.page)));
 $$("[data-goto]").forEach(b=>b.addEventListener("click",()=>navigate(b.dataset.goto)));
 $("#menuBtn").addEventListener("click",()=>$(".sidebar").classList.toggle("open"));
 $("#todayLabel").textContent=new Intl.DateTimeFormat("en-IN",{weekday:"short",day:"numeric",month:"short"}).format(new Date()).toUpperCase();
-function renderShops(){
- const make=(shop,i)=>dismissed.has(i)?"":'<article class="shop-card"><div class="shop-icon">'+shop.icon+'</div><div class="shop-info"><b>'+shop.name+'</b><small class="distance">'+shop.distance+'</small><small>'+shop.area+'</small></div><div class="shop-actions"><button class="shop-action" data-request="'+i+'" '+(requested.has(i)?"disabled":"")+'>'+(requested.has(i)?"Request sent":"Request delivery")+'</button><button class="skip-action" data-skip="'+i+'">Skip</button></div></article>';
- const html=shops.map(make).join("");
- $("#homeShops").innerHTML=html;$("#requestShops").innerHTML=html;
- $$("[data-request]").forEach(btn=>btn.addEventListener("click",()=>{const i=Number(btn.dataset.request);requested.add(i);renderShops();toast("Delivery request sent to "+shops[i].name);openModal("Request sent to seller","You have requested this delivery opportunity. The shop will review your rider profile. Pickup, buyer and payment details remain hidden until the seller approves and assigns the delivery.")}));
- $$("[data-skip]").forEach(btn=>btn.addEventListener("click",()=>{dismissed.add(Number(btn.dataset.skip));renderShops();toast("Shop request dismissed.")}));
- $("#requestBadge").textContent=shops.length-requested.size-dismissed.size;
-}
-renderShops();
-$("#onlineToggle").addEventListener("click",()=>{online=!online;$("#onlineCard").classList.toggle("is-online",online);$("#onlineTitle").textContent=online?"You're online":"You're offline";$("#onlineSub").textContent=online?"You're available for nearby delivery opportunities.":"Go online when you're ready to receive delivery requests.";toast(online?"You are now online (demo)":"You are now offline (demo)")});
-$("#locBtn").addEventListener("click",()=>{if(!navigator.geolocation){toast("Location is not available in this browser.");return}$("#areaLabel").textContent="Getting location…";navigator.geolocation.getCurrentPosition(pos=>{$("#areaLabel").textContent=pos.coords.latitude.toFixed(3)+", "+pos.coords.longitude.toFixed(3);toast("Location read on this device. Not sent to a server.")},()=>{$("#areaLabel").textContent="Location permission unavailable";toast("Allow location access to use this feature.")},{enableHighAccuracy:true,timeout:10000})});
-$("#bellBtn").addEventListener("click",()=>toast("No new notifications in this demo."));
-$("#modalClose").addEventListener("click",closeModal);$("#modalOk").addEventListener("click",closeModal);$("#modal").addEventListener("click",e=>{if(e.target.id==="modal")closeModal()});
-function unlockDemo(){ $("#lockedDelivery").classList.add("hidden");$("#activeDelivery").classList.remove("hidden");$("#deliveryStatus").textContent="Seller approved";$("#deliveryStatus").className="pill green-pill";$("#khataCard").classList.remove("hidden");navigate("delivery");toast("Demo seller approval: details unlocked.");}
-$("#pickupBtn").addEventListener("click",()=>{$("#pickupBtn").classList.add("hidden");$("#pickupStep").classList.add("done");$("#pickupStep").querySelector("i").textContent="✓";$("#otpBox").classList.remove("hidden");toast("Pickup marked in demo. Ask buyer for OTP after handover.")});
-$("#verifyOtp").addEventListener("click",()=>{if($("#otpInput").value.trim()!=="123456"){toast("Incorrect demo OTP. Try 123456.");return}$("#deliverStep").classList.add("done");$("#deliverStep").querySelector("i").textContent="✓";$("#otpBox").classList.add("hidden");$("#deliveryStatus").textContent="Delivered";$("#deliveryStatus").className="pill green-pill";completed++;$("#completedCount").textContent=completed;toast("Demo delivery completed. Real OTP verification requires backend.")});
-$("#shopMap").addEventListener("click",()=>window.open("https://www.google.com/maps/search/?api=1&query=Main+Market+Road+Bhubaneswar","_blank","noopener"));
-$("#buyerMap").addEventListener("click",()=>window.open("https://www.google.com/maps/search/?api=1&query=Bhubaneswar+Odisha","_blank","noopener"));
-$("#saveProfile").addEventListener("click",()=>{$("#profileMsg").textContent="Demo only: profile changes are not saved to a server.";toast("This preview does not save profile data.")});
-$("#supportContact").addEventListener("click",()=>toast("Support contact will be configured with NearKart support details."));
-$("#reportIssue").addEventListener("click",()=>openModal("Report an issue","Support ticket submission will be connected with the rider backend."));
-// Preview-only helper to inspect the seller-approved rider screen.
-window.demoSellerApproval=unlockDemo;
+$("#authForm").addEventListener("submit",handleAuth);$$("[data-auth]").forEach(b=>b.addEventListener("click",()=>setAuthMode(b.dataset.auth)));
+$("#onlineToggle").addEventListener("click",async()=>{
+ if(!currentUser||!riderProfile)return toast("Sign in first.");
+ try{const next=!riderProfile.online_status;await rpc("rider_set_online_status",{p_online:next});riderProfile.online_status=next;showSignedIn();toast(next?"You are now online.":"You are now offline.")}
+ catch(e){toast(e.message||"Unable to change availability.")}
+});
+$("#locBtn").addEventListener("click",updateLocation);
+$("#bellBtn").addEventListener("click",async()=>{$("#bellBtn").classList.remove("has-update");await refreshLive(false);toast("Your delivery assignments are up to date.")});
+$("#modalClose").addEventListener("click",closeModal);$("#modalOk").addEventListener("click",closeModal);
+$("#modal").addEventListener("click",e=>{if(e.target.id==="modal")closeModal()});
+$("#signOutBtn").addEventListener("click",async()=>{if(db)await db.auth.signOut();showSignedOut("You have signed out securely.")});
+$("#shopSearch").addEventListener("input",()=>{clearTimeout(shopSearchTimer);shopSearchTimer=setTimeout(()=>refreshLive(false),350)});
+document.addEventListener("click",async e=>{
+ const req=e.target.closest("[data-request-shop]");
+ if(req){req.disabled=true;try{const r=await rpc("rider_request_shop_approval",{p_shop_id:req.dataset.requestShop});toast(r.status==="approved"?"This shop has already approved you.":"Rider request sent to the shop.");await refreshLive(false)}catch(err){req.disabled=false;toast(err.message||"Could not send shop request.")}return}
+ const pickup=e.target.closest("[data-pickup-order]");
+ if(pickup){pickup.disabled=true;try{await rpc("rider_mark_picked_up",{p_order_id:pickup.dataset.pickupOrder});toast("Pickup confirmed. Ask the buyer for OTP after delivery.");await refreshLive(false)}catch(err){pickup.disabled=false;toast(err.message||"Pickup could not be confirmed.")}return}
+ const verify=e.target.closest("[data-verify-order]");
+ if(verify){const id=verify.dataset.verifyOrder,input=document.querySelector('[data-otp-for="'+CSS.escape(id)+'"]'),otp=input?.value.trim()||"";verify.disabled=true;
+  try{const r=await rpc("rider_verify_delivery_otp",{p_order_id:id,p_otp:otp});if(!r?.success)throw new Error(r?.message||"OTP verification failed.");toast("Delivery completed and verified.");await refreshLive(false)}
+  catch(err){verify.disabled=false;toast(err.message||"OTP verification failed.")}return}
+ const map=e.target.closest("[data-map]");if(map){const q=encodeURIComponent(map.dataset.map||"");if(q)window.open("https://www.google.com/maps/search/?api=1&query="+q,"_blank","noopener")}
+});
+$("#profileForm").addEventListener("submit",async e=>{
+ e.preventDefault();if(!currentUser)return;const b=$("#saveProfile");b.disabled=true;
+ try{await rpc("rider_register_profile",{p_name:$("#profileName").value.trim(),p_phone:$("#profilePhone").value.trim(),p_vehicle_type:$("#profileVehicle").value||null,p_vehicle_number:$("#profileVehicleNumber").value.trim()||null});riderProfile=await rpc("rider_get_my_profile");showSignedIn();toast("Rider profile updated.")}
+ catch(err){$("#profileMsg").textContent=err.message||"Profile update failed."}finally{b.disabled=false}
+});
+$("#supportContact").addEventListener("click",()=>openModal("NearKart Rider support","Support contact details will appear here once NearKart configures its rider support channel."));
+$("#reportIssue").addEventListener("click",()=>openModal("Report an issue","Please use your existing NearKart support channel. In-app ticket submission is not connected yet."));
 document.addEventListener("keydown",e=>{if(e.key==="Escape")closeModal()});
-
-let authMode="login";
-$$("[data-auth]").forEach(btn=>btn.addEventListener("click",()=>{authMode=btn.dataset.auth;$$("[data-auth]").forEach(x=>x.classList.toggle("active",x===btn));$("#nameField").classList.toggle("hidden",authMode!=="register");$("#authSubmit").textContent=authMode==="login"?"Continue to rider app":"Create demo account";}));
-$("#authForm").addEventListener("submit",e=>{e.preventDefault();$("#authMessage").textContent="Demo only: no account was created and no credentials were sent. Backend authentication is not connected.";toast("Authentication is a preview only.");navigate("home")});
-$("#demoApprove")?.addEventListener("click",unlockDemo);
-
-// Branded opening animation: icon, NearKart title and rider motion before the dashboard.
-window.addEventListener("load",()=>{const splash=$("#splashScreen");if(!splash)return;window.setTimeout(()=>{splash.classList.add("splash-hide");window.setTimeout(()=>splash.remove(),650)},2300)});
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"&&currentUser)refreshLive(false)});
+if(!db){$("#authMessage").textContent="Unable to load secure sign-in. Check your internet connection and reopen the app."}
+else{
+ db.auth.onAuthStateChange(event=>{if(event==="SIGNED_OUT")showSignedOut()});
+ db.auth.getSession().then(({data,error})=>{if(error)showSignedOut(error.message);else if(data.session?.user)hydrateSession(data.session.user);else showSignedOut()});
+}
+setAuthMode("login");
