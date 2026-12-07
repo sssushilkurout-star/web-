@@ -4,8 +4,8 @@ let online=false,requested=new Set(),dismissed=new Set(),completed=0;
 function toast(msg){const t=$("#toast");t.textContent=msg;t.classList.add("show");clearTimeout(window.toastTimer);window.toastTimer=setTimeout(()=>t.classList.remove("show"),2600)}
 function openModal(title,msg){$("#modalTitle").textContent=title;$("#modalText").textContent=msg;$("#modal").classList.remove("hidden")}
 function closeModal(){$("#modal").classList.add("hidden")}
-function navigate(page){$$(".page").forEach(p=>p.classList.toggle("active",p.id==="page-"+page));$$(".nav").forEach(b=>b.classList.toggle("active",b.dataset.page===page));$(".sidebar").classList.remove("open")}
-$$(".nav").forEach(b=>b.addEventListener("click",()=>navigate(b.dataset.page)));
+function navigate(page){$(".page").forEach(p=>p.classList.toggle("active",p.id==="page-"+page));$(".nav").forEach(b=>b.classList.toggle("active",b.dataset.page===page));$(".mobile-tab").forEach(b=>b.classList.toggle("active",b.dataset.page===page));$(".sidebar").classList.remove("open");window.scrollTo({top:0,behavior:"smooth"})}
+$(".nav").forEach(b=>b.addEventListener("click",()=>navigate(b.dataset.page)));$(".mobile-tab").forEach(b=>b.addEventListener("click",()=>navigate(b.dataset.page)));
 $$("[data-goto]").forEach(b=>b.addEventListener("click",()=>navigate(b.dataset.goto)));
 $("#menuBtn").addEventListener("click",()=>$(".sidebar").classList.toggle("open"));
 $("#todayLabel").textContent=new Intl.DateTimeFormat("en-IN",{weekday:"short",day:"numeric",month:"short"}).format(new Date()).toUpperCase();
@@ -38,3 +38,6 @@ let authMode="login";
 $$("[data-auth]").forEach(btn=>btn.addEventListener("click",()=>{authMode=btn.dataset.auth;$$("[data-auth]").forEach(x=>x.classList.toggle("active",x===btn));$("#nameField").classList.toggle("hidden",authMode!=="register");$("#authSubmit").textContent=authMode==="login"?"Continue to rider app":"Create demo account";}));
 $("#authForm").addEventListener("submit",e=>{e.preventDefault();$("#authMessage").textContent="Demo only: no account was created and no credentials were sent. Backend authentication is not connected.";toast("Authentication is a preview only.");navigate("home")});
 $("#demoApprove")?.addEventListener("click",unlockDemo);
+
+// Branded opening animation: icon, NearKart title and rider motion before the dashboard.
+window.addEventListener("load",()=>{const splash=$("#splashScreen");if(!splash)return;window.setTimeout(()=>{splash.classList.add("splash-hide");window.setTimeout(()=>splash.remove(),650)},2300)});
