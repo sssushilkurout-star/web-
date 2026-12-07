@@ -9,6 +9,7 @@ on:
       - 'styles.css'
       - 'app.js'
       - 'manifest.json'
+      - 'Screenshot_20261207_175938_Claude.jpg'
       - 'package.json'
       - 'capacitor.config.ts'
       - '.github/workflows/android-apk.yml'
@@ -40,18 +41,33 @@ jobs:
       - name: Prepare Android web assets
         run: |
           mkdir -p www assets
-          cp index.html styles.css app.js manifest.json www/
-          curl -L --fail --silent --show-error \
-            https://raw.githubusercontent.com/sssushilkurout-star/newv1/main/nearkart-icon.png \
-            -o assets/icon-source.png
+          cp index.html styles.css app.js manifest.json Screenshot_20261207_175938_Claude.jpg www/
+          cp Screenshot_20261207_175938_Claude.jpg assets/icon-source.jpg
           python -m pip install --quiet Pillow
           python - <<'PY'
-          from PIL import Image
-          image = Image.open('assets/icon-source.png').convert('RGBA')
-          image.thumbnail((1024, 1024), Image.Resampling.LANCZOS)
-          canvas = Image.new('RGBA', (1024, 1024), '#071b2b')
-          canvas.alpha_composite(image, ((1024-image.width)//2, (1024-image.height)//2))
-          canvas.save('assets/icon.png')
+          from PIL import Image, ImageDraw
+          image = Image.open('assets/icon-source.jpg').convert('RGB')
+          # Crop to the blue rounded-square artwork, excluding the screenshot margin.
+          pixels = image.load()
+          xs, ys = [], []
+          for y in range(image.height):
+              for x in range(image.width):
+                  r, g, b = pixels[x, y]
+                  if b > 105 and b > r * 1.35 and b > g * 1.08 and r < 100:
+                      xs.append(x); ys.append(y)
+          if not xs:
+              raise SystemExit('Could not locate the blue NearKart icon in the supplied screenshot.')
+          left, right = min(xs), max(xs) + 1
+          top, bottom = min(ys), max(ys) + 1
+          side = min(right-left, bottom-top)
+          cx, cy = (left+right)//2, (top+bottom)//2
+          crop = image.crop((cx-side//2, cy-side//2, cx-side//2+side, cy-side//2+side)).resize((1024,1024), Image.Resampling.LANCZOS)
+          # Replace only the outside rounded corners with the same brand blue.
+          mask = Image.new('L', (1024,1024), 0)
+          ImageDraw.Draw(mask).rounded_rectangle((0,0,1023,1023), radius=170, fill=255)
+          base = Image.new('RGB', (1024,1024), '#073DBB')
+          base.paste(crop, (0,0), mask)
+          base.save('assets/icon.png', quality=95)
           PY
 
       - name: Generate Android platform and app icons
@@ -59,6 +75,24 @@ jobs:
           npx cap add android
           npx capacitor-assets generate --android
           npx cap sync android
+
+      - name: Match NearKart plain blue native launch screen
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          import re
+          styles = list(Path('android/app/src/main/res').glob('values*/styles.xml'))
+          for path in styles:
+              source = path.read_text()
+              if 'NoActionBarLaunch' not in source and 'LaunchTheme' not in source:
+                  continue
+              source = re.sub(r'<item name="windowSplashScreenBackground">.*?</item>', '<item name="windowSplashScreenBackground">#073DBB</item>', source, flags=re.S)
+              source = re.sub(r'<item name="windowSplashScreenAnimatedIcon">.*?</item>', '<item name="windowSplashScreenAnimatedIcon">@android:color/transparent</item>', source, flags=re.S)
+              source = re.sub(r'<item name="android:windowBackground">.*?</item>', '<item name="android:windowBackground">#073DBB</item>', source, flags=re.S)
+              if 'windowSplashScreenBackground' not in source:
+                  source = source.replace('</style>', '        <item name="windowSplashScreenBackground">#073DBB</item>\\n        <item name="windowSplashScreenAnimatedIcon">@android:color/transparent</item>\\n        <item name="postSplashScreenTheme">@style/AppTheme.NoActionBar</item>\\n    </style>', 1)
+              path.write_text(source)
+          PY
 
       - name: Set Android app label and permissions
         run: |
