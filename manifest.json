@@ -4,7 +4,7 @@
   "description":"NearKart delivery partner portal",
   "start_url":"./",
   "display":"standalone",
-  "background_color":"#f5f8fa",
+  "background_color":"#071b2b",
   "theme_color":"#071b2b",
-  "icons":[]
+  "icons":[{"src":"https://raw.githubusercontent.com/sssushilkurout-star/newv1/main/nearkart-icon.png","sizes":"512x512","type":"image/png","purpose":"any maskable"}]
 }
