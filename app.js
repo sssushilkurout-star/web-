@@ -187,7 +187,7 @@ window.handleRiderAuthUrl = async function(rawUrl) {
     const parsed = new URL(rawUrl);
     const params = new URLSearchParams(parsed.hash.startsWith('#') ? parsed.hash.slice(1) : parsed.search.slice(1));
     const errorCode = params.get('error_description') || params.get('error');
-    if (errorCode) throw new Error(decodeURIComponent(errorCode.replace(/\\+/g, ' ')));
+    if (errorCode) throw new Error(errorCode.replace(/\+/g, ' '));
     const access_token = params.get('access_token');
     const refresh_token = params.get('refresh_token');
     if (!access_token || !refresh_token) return;
