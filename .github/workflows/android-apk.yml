@@ -129,6 +129,20 @@ jobs:
               name = permission.split('"')[1]
               if name not in m:
                   m = m.replace('<application', permission + '\n    <application', 1)
+          # Register the Rider-only Supabase email confirmation callback.
+          import re
+          activity = re.search(r'<activity\\b[^>]*>', m)
+          if not activity:
+              raise SystemExit('Could not find the Android launcher activity for Rider deep links.')
+          intent_filter = '''
+                  <intent-filter>
+                      <action android:name="android.intent.action.VIEW" />
+                      <category android:name="android.intent.category.DEFAULT" />
+                      <category android:name="android.intent.category.BROWSABLE" />
+                      <data android:scheme="com.nearkart.rider" android:host="auth" android:path="/callback" />
+                  </intent-filter>'''
+          if 'com.nearkart.rider' not in m:
+              m = m[:activity.end()] + intent_filter + m[activity.end():]
           manifest.write_text(m)
           PY
 
