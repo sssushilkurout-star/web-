@@ -116,7 +116,7 @@ async function handleAuth(e){
   if(mode==="register"){
    const name=$("#authName").value.trim(),phone=$("#authPhone").value.trim(),vehicle=$("#authVehicle").value,vehicleNumber=$("#authVehicleNumber").value.trim();
    if(name.length<2)throw new Error("Enter your full name.");if(!phone)throw new Error("Enter your mobile number.");if(!vehicle)throw new Error("Select your vehicle type.");
-   const {data,error}=await db.auth.signUp({email,password,options:{data:{role:"rider",full_name:name,phone,vehicle_type:vehicle,vehicle_number:vehicleNumber}}});
+   const {data,error}=await db.auth.signUp({email,password,options:{emailRedirectTo:"com.nearkart.rider://auth/callback",data:{role:"rider",full_name:name,phone,vehicle_type:vehicle,vehicle_number:vehicleNumber}}});
    if(error)throw error;
    if(!data.session){$("#authMessage").textContent="Account created. Check your email and verify it, then return here to sign in.";toast("Email verification required.");return}
    await hydrateSession(data.user);
@@ -179,3 +179,23 @@ else{
 }
 setAuthMode("login");
 
+
+
+// Handle Supabase email-confirmation deep links delivered by the native Android app.
+window.handleRiderAuthUrl = async function(rawUrl) {
+  try {
+    const parsed = new URL(rawUrl);
+    const params = new URLSearchParams(parsed.hash.startsWith('#') ? parsed.hash.slice(1) : parsed.search.slice(1));
+    const errorCode = params.get('error_description') || params.get('error');
+    if (errorCode) throw new Error(decodeURIComponent(errorCode.replace(/\\+/g, ' ')));
+    const access_token = params.get('access_token');
+    const refresh_token = params.get('refresh_token');
+    if (!access_token || !refresh_token) return;
+    const { data, error } = await db.auth.setSession({ access_token, refresh_token });
+    if (error) throw error;
+    if (data?.user) await hydrateSession(data.user);
+    toast('Rider email verified successfully.');
+  } catch (error) {
+    showSignedOut(error.message || 'Email confirmation could not be completed. Please sign in again.');
+  }
+};
