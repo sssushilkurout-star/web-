@@ -6,5 +6,5 @@
   "display":"standalone",
   "background_color":"#071b2b",
   "theme_color":"#071b2b",
-  "icons":[{"src":"https://raw.githubusercontent.com/sssushilkurout-star/newv1/main/nearkart-icon.png","sizes":"512x512","type":"image/png","purpose":"any maskable"}]
+  "icons":[{"src":"./Screenshot_20261207_175938_Claude.jpg","sizes":"1080x1080","type":"image/jpeg","purpose":"any"}]
 }
