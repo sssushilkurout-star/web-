@@ -11,10 +11,10 @@ const initials = n => String(n || "Rider").trim().split(/\s+/).slice(0,2).map(x 
 function toast(m){const n=$("#toast");if(!n)return;n.textContent=m;n.classList.add("show");clearTimeout(window.toastTimer);window.toastTimer=setTimeout(()=>n.classList.remove("show"),3000)}
 function openModal(t,m){$("#modalTitle").textContent=t;$("#modalText").textContent=m;$("#modal").classList.remove("hidden")}
 function closeModal(){$("#modal").classList.add("hidden")}
-function navigate(page){if(!currentUser&&page!=="auth")page="auth";$(".page").forEach(p=>p.classList.toggle("active",p.id==="page-"+page));$(".nav").forEach(b=>b.classList.toggle("active",b.dataset.page===page));$(".mobile-tab").forEach(b=>b.classList.toggle("active",b.dataset.page===page));$(".sidebar").classList.remove("open");window.scrollTo({top:0,behavior:"smooth"})}
+function navigate(page){if(!currentUser&&page!=="auth"){toast("Please sign in to open this section.");page="auth"}const target=$("#page-"+page);if(!target)return;$(".page").forEach(p=>p.classList.toggle("active",p===target));$(".nav").forEach(b=>b.classList.toggle("active",b.dataset.page===page));$(".mobile-tab").forEach(b=>b.classList.toggle("active",b.dataset.page===page));$(".sidebar")?.classList.remove("open");document.documentElement.scrollTo({top:0,behavior:"smooth"});window.scrollTo({top:0,behavior:"smooth"})}
 async function rpc(name,args={}){if(!db)throw new Error("Secure connection unavailable. Check your internet connection.");const {data,error}=await db.rpc(name,args);if(error)throw error;return data}
 function showSignedOut(message=""){
- currentUser=null;riderProfile=null;shopRows=[];deliveryRows=[];
+ document.body.classList.remove("signed-in");document.body.classList.add("signed-out");currentUser=null;riderProfile=null;shopRows=[];deliveryRows=[];
  if(refreshHandle)clearInterval(refreshHandle);refreshHandle=null;
  $("#sidebarRiderName").textContent="Rider account";$("#sidebarRiderStatus").textContent="Sign in to continue";$("#sidebarAvatar").textContent="RK";$("#topAvatar").textContent="RK";$("#signOutBtn").classList.add("hidden");$("button.nav[data-page=auth]").classList.remove("hidden");$(".mobile-tab").forEach(b=>b.classList.remove("active"));
  $("#onlineToggle").disabled=true;$("#onlineTitle").textContent="Sign in to go online";$("#onlineSub").textContent="Your availability is shared only after a shop approves your rider profile.";
@@ -133,9 +133,7 @@ async function updateLocation(){
   catch(e){$("#areaLabel").textContent="Location not saved";toast(e.message||"Couldn't update location.")}
  },err=>{$("#areaLabel").textContent="Location permission unavailable";toast(err.message||"Allow location access to find nearby shops.")},{enableHighAccuracy:true,timeout:12000,maximumAge:60000});
 }
-$(".nav").forEach(b=>b.addEventListener("click",()=>navigate(b.dataset.page)));
-$(".mobile-tab").forEach(b=>b.addEventListener("click",()=>navigate(b.dataset.page)));
-$$("[data-goto]").forEach(b=>b.addEventListener("click",()=>navigate(b.dataset.goto)));
+
 $("#menuBtn").addEventListener("click",()=>$(".sidebar").classList.toggle("open"));
 $("#todayLabel").textContent=new Intl.DateTimeFormat("en-IN",{weekday:"short",day:"numeric",month:"short"}).format(new Date()).toUpperCase();
 $("#authForm").addEventListener("submit",handleAuth);$$("[data-auth]").forEach(b=>b.addEventListener("click",()=>setAuthMode(b.dataset.auth)));
@@ -152,6 +150,8 @@ $("#modal").addEventListener("click",e=>{if(e.target.id==="modal")closeModal()})
 $("#signOutBtn").addEventListener("click",async()=>{if(db)await db.auth.signOut();showSignedOut("You have signed out securely.")});
 $("#shopSearch").addEventListener("input",()=>{clearTimeout(shopSearchTimer);shopSearchTimer=setTimeout(()=>refreshLive(false),350)});
 document.addEventListener("click",async e=>{
+ const nav=e.target.closest(".nav[data-page],.mobile-tab[data-page],[data-goto]");
+ if(nav){navigate(nav.dataset.page||nav.dataset.goto);return}
  const req=e.target.closest("[data-request-shop]");
  if(req){req.disabled=true;try{const r=await rpc("rider_request_shop_approval",{p_shop_id:req.dataset.requestShop});toast(r.status==="approved"?"This shop has already approved you.":"Rider request sent to the shop.");await refreshLive(false)}catch(err){req.disabled=false;toast(err.message||"Could not send shop request.")}return}
  const pickup=e.target.closest("[data-pickup-order]");
