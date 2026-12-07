@@ -177,3 +177,5 @@ else{
  db.auth.getSession().then(({data,error})=>{if(error)showSignedOut(error.message);else if(data.session?.user)hydrateSession(data.session.user);else showSignedOut()});
 }
 setAuthMode("login");
+
+window.addEventListener("load",()=>{const splash=$("#splashScreen");if(!splash)return;window.setTimeout(()=>{splash.classList.add("splash-hide");window.setTimeout(()=>splash.remove(),650)},2300)});
