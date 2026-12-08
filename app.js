@@ -202,8 +202,20 @@ window.handleRiderAuthUrl = async function(rawUrl) {
       if (result.error) throw result.error;
       data = result.data;
     }
-    if (data?.user) await hydrateSession(data.user);
-    toast('Rider email verified successfully.');
+    if (data?.user) {
+      // Email confirmation should verify the address, then require a normal sign-in.
+      // Clear the temporary confirmation session so the rider lands on the Login tab.
+      await db.auth.signOut();
+      showSignedOut('Email verified successfully. Please sign in with your email and password.');
+      setAuthMode('login');
+      $('#authEmail').value = data.user.email || '';
+      $('#authPassword').value = '';
+      toast('Email verified. Please sign in.');
+      return;
+    }
+    showSignedOut('Email verified. Please sign in with your email and password.');
+    setAuthMode('login');
+    toast('Email verified. Please sign in.');
   } catch (error) {
     showSignedOut(error.message || 'Email confirmation could not be completed. Please sign in again.');
   }
