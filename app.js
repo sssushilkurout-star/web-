@@ -137,7 +137,7 @@ async function updateLocation(){
 
 $("#menuBtn").addEventListener("click",()=>$(".sidebar").classList.toggle("open"));
 $("#todayLabel").textContent=new Intl.DateTimeFormat("en-IN",{weekday:"short",day:"numeric",month:"short"}).format(new Date()).toUpperCase();
-$("#authForm").addEventListener("submit",handleAuth);$$("[data-auth]").forEach(b=>b.addEventListener("click",()=>setAuthMode(b.dataset.auth)));
+$("#authForm").addEventListener("submit",handleAuth);$("[data-auth]").forEach(b=>b.addEventListener("click",()=>setAuthMode(b.dataset.auth)));$("#passwordToggle").addEventListener("click",()=>{const input=$("#authPassword"),toggle=$("#passwordToggle"),visible=input.type==="password";input.type=visible?"text":"password";toggle.textContent=visible?"Hide":"Show";toggle.setAttribute("aria-label",visible?"Hide password":"Show password");toggle.setAttribute("aria-pressed",String(visible));});
 $("#onlineToggle").addEventListener("click",async()=>{
  if(!currentUser||!riderProfile)return toast("Sign in first.");
  try{const next=!riderProfile.online_status;await rpc("rider_set_online_status",{p_online:next});riderProfile.online_status=next;showSignedIn(false);toast(next?"You are now online.":"You are now offline.")}
