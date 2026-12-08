@@ -51,7 +51,7 @@ function showPartnerCodeGate(user,message=""){
  $("#partnerCodeEmail").textContent=user.email||"";
  $("#partnerCodeInput").value="";
  $("#partnerCodeMessage").textContent=message||"Your seller invited this email. Enter the 4-digit code given by your seller to unlock your Rider account.";
- $("#partnerCodeSubmit").disabled=false;
+ $("#partnerCodeInput").disabled=false;$("#partnerCodeSubmit").disabled=false;
 }
 async function hydrateSession(user){
  currentUser=user;
