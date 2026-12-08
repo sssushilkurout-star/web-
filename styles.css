@@ -201,3 +201,20 @@ body.partner-gate #page-partner-code{display:block!important;width:100%}
 /* Rider earnings ledger presentation */
 .earnings-counts{margin:0 0 22px;color:#a9bfd6;font-size:12px}.earnings-counts b{color:#edf6ff}.earnings-counts span{padding:0 7px;color:#6884a2}.history-row .earning-amount{color:#59e0bd;font:800 14px Manrope;white-space:nowrap}.history-row small{line-height:1.55}
 @media(max-width:700px){.history-row .earning-amount{font-size:12px}.earnings-counts{font-size:11px}}
+
+
+/* Rider account help, legal acceptance and recovery screens */
+.field-help{display:block;margin-top:6px;color:var(--muted,#91a6bd);font-size:11px;line-height:1.55;font-weight:500}
+.terms-accept{display:flex;align-items:flex-start;gap:9px;margin:12px 0 14px;padding:12px;border:1px solid rgba(32,197,223,.28);border-radius:13px;background:rgba(32,197,223,.06)}
+.terms-accept input{width:17px;height:17px;min-width:17px;margin:2px 0 0;accent-color:#20c5df}
+.terms-accept label{font-size:12px;line-height:1.55;color:var(--text,#dce8f4);font-weight:600}
+.inline-link{border:0;background:none;padding:0;color:#20c5df;font:inherit;font-weight:800;text-decoration:underline;cursor:pointer}
+.forgot-link{display:block;margin:9px auto 0;text-align:center}
+.auth-extra{margin-top:14px;padding:16px;border:1px solid rgba(32,197,223,.2);border-radius:16px;background:rgba(8,31,54,.72)}
+.auth-extra h3{margin:0 0 8px;font-size:18px;color:#f4f8fc}
+.auth-extra h4{margin:16px 0 5px;font-size:13px;color:#d9f3f0}
+.auth-extra p{font-size:12px;line-height:1.65;color:#a9bdd8;margin:0 0 10px}
+.legal-panel{max-height:68vh;overflow-y:auto;overscroll-behavior:contain}
+.support-detail{display:block;margin:4px 0 10px;color:#f3f7ff;font-size:13px;overflow-wrap:anywhere}
+.support-note{margin-top:14px;line-height:1.6}
+.support-grid a{text-decoration:none}
