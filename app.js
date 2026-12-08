@@ -110,10 +110,10 @@ function renderDeliveries(){
 }
 function renderHistory(){
  const completed=deliveryRows.filter(x=>x.status==="delivered");
- const cancelled=deliveryRows.filter(x=>x.status==="cancelled");
+ const cancelledCount=Number(riderProfile?.cancelled_deliveries||0);
  $("#completedCount").textContent=String(riderEarnings?.completed_deliveries??completed.length);
  $("#completedStat").textContent=String(completed.length);
- $("#cancelledStat").textContent=String(cancelled.length);
+ $("#cancelledStat").textContent=String(cancelledCount);
  $("#earningsTotal").textContent=inr(riderEarnings?.total_earned);
  $("#earningsNote").textContent="100% of the buyer's delivery charge goes to you. NearKart commission: ₹0. Completed deliveries: "+String(riderEarnings?.completed_deliveries??completed.length)+".";
  $("#earningsPreview").textContent=inr(riderEarnings?.today_earned);
