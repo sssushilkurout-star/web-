@@ -184,3 +184,16 @@ footer{color:#91aaca}
 .password-field input{padding-right:76px!important}
 .password-field .password-toggle{position:absolute;right:9px;top:50%;transform:translateY(-50%);border:0;background:transparent;color:#23c7df;font:700 12px "DM Sans",sans-serif;padding:9px 8px;min-height:36px;cursor:pointer;border-radius:7px}
 .password-field .password-toggle:focus-visible{outline:2px solid #23c7df;outline-offset:2px}
+
+/* Seller-issued Partner Code gate: no dashboard access before verification */
+body.partner-gate .sidebar,body.partner-gate .topbar,body.partner-gate .mobile-nav{display:none!important}
+body.partner-gate .content{max-width:620px;margin:0 auto;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:28px 18px}
+body.partner-gate .page:not(#page-partner-code){display:none!important}
+body.partner-gate #page-partner-code{display:block!important;width:100%}
+.partner-code-card{margin:18px auto!important;max-width:480px!important;text-align:center}
+.partner-code-card h2{margin:10px 0 6px}
+.partner-code-card .profile-avatar{margin:0 auto 12px}
+.partner-code-card form{text-align:left}
+.partner-code-card #partnerCodeInput{width:100%;min-height:58px;text-align:center;letter-spacing:12px;font-size:24px;font-weight:800}
+.partner-code-card #partnerCodeMessage{min-height:42px}
+.partner-code-card #partnerSignOutBtn{margin-top:8px}

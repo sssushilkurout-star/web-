@@ -14,7 +14,7 @@ function closeModal(){$("#modal").classList.add("hidden")}
 function navigate(page){if(!currentUser&&page!=="auth"){toast("Please sign in to open this section.");page="auth"}const target=$("#page-"+page);if(!target)return;$$(".page").forEach(p=>p.classList.toggle("active",p===target));$$(".nav").forEach(b=>b.classList.toggle("active",b.dataset.page===page));$$(".mobile-tab").forEach(b=>b.classList.toggle("active",b.dataset.page===page));$(".sidebar")?.classList.remove("open");document.documentElement.scrollTo({top:0,behavior:"smooth"});window.scrollTo({top:0,behavior:"smooth"})}
 async function rpc(name,args={}){if(!db)throw new Error("Secure connection unavailable. Check your internet connection.");const {data,error}=await db.rpc(name,args);if(error)throw error;return data}
 function showSignedOut(message=""){
- document.body.classList.remove("signed-in");document.body.classList.add("signed-out");currentUser=null;riderProfile=null;shopRows=[];deliveryRows=[];
+ document.body.classList.remove("signed-in","partner-gate");document.body.classList.add("signed-out");currentUser=null;riderProfile=null;shopRows=[];deliveryRows=[];
  if(refreshHandle)clearInterval(refreshHandle);refreshHandle=null;
  $("#sidebarRiderName").textContent="Rider account";$("#sidebarRiderStatus").textContent="Sign in to continue";$("#sidebarAvatar").textContent="RK";$("#topAvatar").textContent="RK";$("#signOutBtn").classList.add("hidden");$("button.nav[data-page=auth]").classList.remove("hidden");$$(".mobile-tab").forEach(b=>b.classList.remove("active"));
  $("#onlineToggle").disabled=true;$("#onlineTitle").textContent="Sign in to go online";$("#onlineSub").textContent="Your availability is shared only after a shop approves your rider profile.";
@@ -22,7 +22,7 @@ function showSignedOut(message=""){
  if(message)$("#authMessage").textContent=message;navigate("auth");
 }
 function showSignedIn(goHome=true){
- document.body.classList.remove("signed-out");document.body.classList.add("signed-in");
+ document.body.classList.remove("signed-out","partner-gate");document.body.classList.add("signed-in");
  $("#signOutBtn").classList.remove("hidden");$("button.nav[data-page=auth]").classList.add("hidden");
  $("#sidebarRiderName").textContent=riderProfile?.name||"NearKart Rider";
  $("#sidebarRiderStatus").textContent=(riderProfile?.rider_code||"Rider profile")+" · "+(riderProfile?.verification_status||"pending");
@@ -41,20 +41,29 @@ function showSignedIn(goHome=true){
  $("#completedCount").textContent=String(riderProfile?.completed_deliveries||0);$("#completedStat").textContent=String(riderProfile?.completed_deliveries||0);
  $("#cancelledStat").textContent=String(riderProfile?.cancelled_deliveries||0);if(goHome)navigate("home");
 }
+function showPartnerCodeGate(user,message=""){
+ currentUser=user;riderProfile=null;
+ document.body.classList.remove("signed-in","signed-out");
+ document.body.classList.add("partner-gate");
+ if(refreshHandle)clearInterval(refreshHandle);refreshHandle=null;
+ $$(".page").forEach(p=>p.classList.toggle("active",p.id==="page-partner-code"));
+ $("#partnerCodeName").textContent=user.user_metadata?.full_name||user.user_metadata?.name||"Rider";
+ $("#partnerCodeEmail").textContent=user.email||"";
+ $("#partnerCodeInput").value="";
+ $("#partnerCodeMessage").textContent=message||"Your seller invited this email. Enter the 4-digit code given by your seller to unlock your Rider account.";
+ $("#partnerCodeInput").disabled=false;$("#partnerCodeSubmit").disabled=false;
+}
 async function hydrateSession(user){
  currentUser=user;
  try{
-  let p=await rpc("rider_get_my_profile");
-  if(!p?.registered){
-   const m=user.user_metadata||{},name=m.full_name||m.name||"";
-   if(String(name).trim().length<2)throw new Error("Rider profile incomplete. Create a Rider account with your name and email.");
-   await rpc("rider_register_profile",{p_name:name,p_phone:m.phone||"",p_vehicle_type:m.vehicle_type||null,p_vehicle_number:m.vehicle_number||null});
-   p=await rpc("rider_get_my_profile");
-  }
+  const p=await rpc("rider_get_my_profile");
+  if(!p?.registered){showPartnerCodeGate(user);return}
   riderProfile=p;showSignedIn();await refreshLive(true);
   if(refreshHandle)clearInterval(refreshHandle);
   refreshHandle=setInterval(()=>{if(document.visibilityState!=="hidden"&&currentUser)refreshLive(false)},20000);
- }catch(e){await db.auth.signOut();showSignedOut(e.message||"This account is not registered as a NearKart Rider.");}
+ }catch(e){
+  showPartnerCodeGate(user);
+ }
 }
 async function refreshLive(first=false){
  if(!currentUser)return;
@@ -163,6 +172,28 @@ document.addEventListener("click",async e=>{
   catch(err){verify.disabled=false;toast(err.message||"OTP verification failed.")}return}
  const map=e.target.closest("[data-map]");if(map){const q=encodeURIComponent(map.dataset.map||"");if(q)window.open("https://www.google.com/maps/search/?api=1&query="+q,"_blank","noopener")}
 });
+$("#partnerCodeForm").addEventListener("submit",async e=>{
+ e.preventDefault();if(!currentUser)return;
+ const code=$("#partnerCodeInput").value.trim(),button=$("#partnerCodeSubmit");
+ if(!/^\d{4}$/.test(code)){ $("#partnerCodeMessage").textContent="Enter the 4-digit code from your seller.";return; }
+ button.disabled=true;button.textContent="Verifying…";$("#partnerCodeMessage").textContent="";
+ try{
+  const result=await rpc("rider_complete_delivery_partner_invite",{p_code:code});
+  if(!result?.success){
+   $("#partnerCodeMessage").textContent=result?.message||"Partner code verification failed.";
+   if(result?.blocked){button.disabled=true;$("#partnerCodeInput").disabled=true;}
+   else button.disabled=false;
+   return;
+  }
+  const p=await rpc("rider_get_my_profile");
+  if(!p?.registered)throw new Error("Partner code verified, but Rider profile could not be loaded. Please sign in again.");
+  riderProfile=p;document.body.classList.remove("partner-gate");showSignedIn();await refreshLive(true);
+  if(refreshHandle)clearInterval(refreshHandle);
+  refreshHandle=setInterval(()=>{if(document.visibilityState!=="hidden"&&currentUser)refreshLive(false)},20000);
+ }catch(err){$("#partnerCodeMessage").textContent=err.message||"Verification failed. Please try again.";button.disabled=false;}
+ finally{if(!button.disabled)button.textContent="Verify Partner Code";}
+});
+$("#partnerSignOutBtn").addEventListener("click",async()=>{if(db)await db.auth.signOut();showSignedOut("You have signed out securely.")});
 $("#profileForm").addEventListener("submit",async e=>{
  e.preventDefault();if(!currentUser)return;const b=$("#saveProfile");b.disabled=true;
  try{await rpc("rider_register_profile",{p_name:$("#profileName").value.trim(),p_phone:$("#profilePhone").value.trim(),p_vehicle_type:$("#profileVehicle").value||null,p_vehicle_number:$("#profileVehicleNumber").value.trim()||null});riderProfile=await rpc("rider_get_my_profile");showSignedIn(false);toast("Rider profile updated.")}
