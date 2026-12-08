@@ -11,7 +11,7 @@ const initials = n => String(n || "Rider").trim().split(/\s+/).slice(0,2).map(x 
 function toast(m){const n=$("#toast");if(!n)return;n.textContent=m;n.classList.add("show");clearTimeout(window.toastTimer);window.toastTimer=setTimeout(()=>n.classList.remove("show"),3000)}
 function openModal(t,m){$("#modalTitle").textContent=t;$("#modalText").textContent=m;$("#modal").classList.remove("hidden")}
 function closeModal(){$("#modal").classList.add("hidden")}
-function navigate(page){if(!currentUser&&page!=="auth"){toast("Please sign in to open this section.");page="auth"}const target=$("#page-"+page);if(!target)return;$$(".page").forEach(p=>p.classList.toggle("active",p===target));$$(".nav").forEach(b=>b.classList.toggle("active",b.dataset.page===page));$$(".mobile-tab").forEach(b=>b.classList.toggle("active",b.dataset.page===page));$(".sidebar")?.classList.remove("open");document.documentElement.scrollTo({top:0,behavior:"smooth"});window.scrollTo({top:0,behavior:"smooth"})}
+function navigate(page){if(!currentUser&&page!=="auth"){toast("Please sign in to open this section.");page="auth"}const target=$("#page-"+page);if(!target)return;$$$(".page").forEach(p=>p.classList.toggle("active",p===target));$$(".nav").forEach(b=>b.classList.toggle("active",b.dataset.page===page));$$(".mobile-tab").forEach(b=>b.classList.toggle("active",b.dataset.page===page));$(".sidebar")?.classList.remove("open");document.documentElement.scrollTo({top:0,behavior:"smooth"});window.scrollTo({top:0,behavior:"smooth"})}
 async function rpc(name,args={}){if(!db)throw new Error("Secure connection unavailable. Check your internet connection.");const {data,error}=await db.rpc(name,args);if(error)throw error;return data}
 function showSignedOut(message=""){
  document.body.classList.remove("signed-in","partner-gate");document.body.classList.add("signed-out");currentUser=null;riderProfile=null;shopRows=[];deliveryRows=[];
@@ -46,7 +46,7 @@ function showPartnerCodeGate(user,message=""){
  document.body.classList.remove("signed-in","signed-out");
  document.body.classList.add("partner-gate");
  if(refreshHandle)clearInterval(refreshHandle);refreshHandle=null;
- $(".page").forEach(p=>p.classList.toggle("active",p.id==="page-partner-code"));
+ $$(".page").forEach(p=>p.classList.toggle("active",p.id==="page-partner-code"));
  $("#partnerCodeName").textContent=user.user_metadata?.full_name||user.user_metadata?.name||"Rider";
  $("#partnerCodeEmail").textContent=user.email||"";
  $("#partnerCodeInput").value="";
