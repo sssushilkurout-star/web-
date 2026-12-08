@@ -218,3 +218,5 @@ body.partner-gate #page-partner-code{display:block!important;width:100%}
 .support-detail{display:block;margin:4px 0 10px;color:#f3f7ff;font-size:13px;overflow-wrap:anywhere}
 .support-note{margin-top:14px;line-height:1.6}
 .support-grid a{text-decoration:none}
+
+.terms-copy{font-size:12px;line-height:1.55;color:var(--text,#dce8f4);font-weight:600}.terms-copy label{display:inline}
