@@ -191,7 +191,7 @@ $("#partnerCodeForm").addEventListener("submit",async e=>{
   if(refreshHandle)clearInterval(refreshHandle);
   refreshHandle=setInterval(()=>{if(document.visibilityState!=="hidden"&&currentUser)refreshLive(false)},20000);
  }catch(err){$("#partnerCodeMessage").textContent=err.message||"Verification failed. Please try again.";button.disabled=false;}
- finally{if(!button.disabled)button.textContent="Verify Partner Code";}
+ finally{button.textContent=button.disabled?"Locked for 24 hours":"Verify Partner Code";}
 });
 $("#partnerSignOutBtn").addEventListener("click",async()=>{if(db)await db.auth.signOut();showSignedOut("You have signed out securely.")});
 $("#profileForm").addEventListener("submit",async e=>{
