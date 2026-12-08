@@ -5,16 +5,17 @@ const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_I_ypFDUGPQdtct0U5FMhAQ_02rIepBx
 const db = window.supabase?.createClient ? window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
   auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false }
 }) : null;
-let currentUser = null, riderProfile = null, shopRows = [], deliveryRows = [], previousActiveIds = new Set(), refreshHandle = null, shopSearchTimer = null;
+let currentUser = null, riderProfile = null, shopRows = [], deliveryRows = [], riderEarnings = {}, previousActiveIds = new Set(), refreshHandle = null, shopSearchTimer = null;
 const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const initials = n => String(n || "Rider").trim().split(/\s+/).slice(0,2).map(x => x[0] || "").join("").toUpperCase();
+const inr = value => new Intl.NumberFormat("en-IN", { style:"currency", currency:"INR", maximumFractionDigits:2 }).format(Number(value || 0));
 function toast(m){const n=$("#toast");if(!n)return;n.textContent=m;n.classList.add("show");clearTimeout(window.toastTimer);window.toastTimer=setTimeout(()=>n.classList.remove("show"),3000)}
 function openModal(t,m){$("#modalTitle").textContent=t;$("#modalText").textContent=m;$("#modal").classList.remove("hidden")}
 function closeModal(){$("#modal").classList.add("hidden")}
 function navigate(page){if(!currentUser&&page!=="auth"){toast("Please sign in to open this section.");page="auth"}const target=$("#page-"+page);if(!target)return;$$(".page").forEach(p=>p.classList.toggle("active",p===target));$$(".nav").forEach(b=>b.classList.toggle("active",b.dataset.page===page));$$(".mobile-tab").forEach(b=>b.classList.toggle("active",b.dataset.page===page));$(".sidebar")?.classList.remove("open");document.documentElement.scrollTo({top:0,behavior:"smooth"});window.scrollTo({top:0,behavior:"smooth"})}
 async function rpc(name,args={}){if(!db)throw new Error("Secure connection unavailable. Check your internet connection.");const {data,error}=await db.rpc(name,args);if(error)throw error;return data}
 function showSignedOut(message=""){
- document.body.classList.remove("signed-in","partner-gate");document.body.classList.add("signed-out");currentUser=null;riderProfile=null;shopRows=[];deliveryRows=[];
+ document.body.classList.remove("signed-in","partner-gate");document.body.classList.add("signed-out");currentUser=null;riderProfile=null;shopRows=[];deliveryRows=[];riderEarnings={};
  if(refreshHandle)clearInterval(refreshHandle);refreshHandle=null;
  $("#sidebarRiderName").textContent="Rider account";$("#sidebarRiderStatus").textContent="Sign in to continue";$("#sidebarAvatar").textContent="RK";$("#topAvatar").textContent="RK";$("#signOutBtn").classList.add("hidden");$("button.nav[data-page=auth]").classList.remove("hidden");$$(".mobile-tab").forEach(b=>b.classList.remove("active"));
  $("#onlineToggle").disabled=true;$("#onlineTitle").textContent="Sign in to go online";$("#onlineSub").textContent="Your availability is shared only after a shop approves your rider profile.";
@@ -68,12 +69,13 @@ async function hydrateSession(user){
 async function refreshLive(first=false){
  if(!currentUser)return;
  try{
-  const [p,shops,orders]=await Promise.all([
+  const [p,shops,orders,earnings]=await Promise.all([
    rpc("rider_get_my_profile"),
    rpc("rider_list_available_shops",{p_search:$("#shopSearch")?.value?.trim()||null}),
-   rpc("rider_get_my_deliveries")
+   rpc("rider_get_my_deliveries"),
+   rpc("rider_get_my_earnings")
   ]);
-  riderProfile=p;shopRows=Array.isArray(shops)?shops:[];deliveryRows=Array.isArray(orders)?orders:[];
+  riderProfile=p;shopRows=Array.isArray(shops)?shops:[];deliveryRows=Array.isArray(orders)?orders:[];riderEarnings=earnings||{};
   const active=deliveryRows.filter(x=>["accepted","preparing","out_for_delivery"].includes(x.status)),ids=new Set(active.map(x=>x.order_id));
   if(!first&&[...ids].some(id=>!previousActiveIds.has(id))){toast("A new delivery has been assigned to you.");$("#bellBtn").classList.add("has-update")}
   previousActiveIds=ids;showSignedIn(false);renderShops();renderDeliveries();renderHistory();
@@ -107,10 +109,20 @@ function renderDeliveries(){
  }).join("");
 }
 function renderHistory(){
- const completed=deliveryRows.filter(x=>x.status==="delivered");$("#completedCount").textContent=String(completed.length);$("#completedStat").textContent=String(completed.length);
- $("#earningsTotal").textContent="Payout setup pending";$("#earningsNote").textContent="Rider payout/commission ledger is not connected yet. No estimated earnings are shown.";
- const html=completed.slice(0,30).map(o=>'<article class="history-row"><div><b>'+esc(o.shop_name||"NearKart shop")+'</b><small>Order '+esc(o.order_id)+' · '+esc(new Date(o.created_at).toLocaleDateString("en-IN"))+'</small></div><span class="pill green-pill">Delivered</span></article>').join("");
- $("#historyList").innerHTML=html||'<div class="empty">▤<b>No completed deliveries yet</b><p>Your verified completed trips will appear here.</p></div>';
+ const completed=deliveryRows.filter(x=>x.status==="delivered");
+ const cancelled=deliveryRows.filter(x=>x.status==="cancelled");
+ $("#completedCount").textContent=String(riderEarnings?.completed_deliveries??completed.length);
+ $("#completedStat").textContent=String(completed.length);
+ $("#cancelledStat").textContent=String(cancelled.length);
+ $("#earningsTotal").textContent=inr(riderEarnings?.total_earned);
+ $("#earningsNote").textContent="100% of the buyer's delivery charge goes to you. NearKart commission: ₹0. Completed deliveries: "+String(riderEarnings?.completed_deliveries??completed.length)+".";
+ $("#earningsPreview").textContent=inr(riderEarnings?.today_earned);
+ $("#todayEarnings").textContent=inr(riderEarnings?.today_earned);
+ $("#weekEarnings").textContent=inr(riderEarnings?.week_earned);
+ $("#monthEarnings").textContent=inr(riderEarnings?.month_earned);
+ const rows=Array.isArray(riderEarnings?.history)?riderEarnings.history:[];
+ const html=rows.map(o=>'<article class="history-row"><div><b>'+esc(o.shop_name||"NearKart shop")+'</b><small>Order '+esc(o.order_id)+' · '+esc(new Date(o.earned_at).toLocaleString("en-IN"))+' · Delivery charge '+inr(o.delivery_charge)+'</small></div><span class="earning-amount">+'+inr(o.rider_earning)+'</span></article>').join("");
+ $("#historyList").innerHTML=html||'<div class="empty">▤<b>No completed deliveries yet</b><p>Your OTP-verified delivery earnings will appear here.</p></div>';
 }
 function setAuthMode(mode){
  const reg=mode==="register";$$("[data-auth]").forEach(x=>x.classList.toggle("active",x.dataset.auth===mode));
