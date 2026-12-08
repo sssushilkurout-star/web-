@@ -255,8 +255,7 @@ $("#profileForm").addEventListener("submit",async e=>{
  try{await rpc("rider_register_profile",{p_name:$("#profileName").value.trim(),p_phone:$("#profilePhone").value.trim(),p_vehicle_type:$("#profileVehicle").value||null,p_vehicle_number:$("#profileVehicleNumber").value.trim()||null});riderProfile=await rpc("rider_get_my_profile");showSignedIn(false);toast("Rider profile updated.")}
  catch(err){$("#profileMsg").textContent=err.message||"Profile update failed."}finally{b.disabled=false}
 });
-$("#supportContact").addEventListener("click",()=>{window.location.href="mailto:ssupportnearkert@gmail.com?subject="+encodeURIComponent("NearKart Rider support");});
-$("#reportIssue").addEventListener("click",()=>{window.location.href="mailto:ssupportnearkert@gmail.com?subject="+encodeURIComponent("NearKart Rider - Report an issue");});
+// Support actions are native mailto:/tel: links in the Rider support screen.
 document.addEventListener("keydown",e=>{if(e.key==="Escape")closeModal()});
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"&&currentUser)refreshLive(false)});
 if(!db){$("#authMessage").textContent="Unable to load secure sign-in. Check your internet connection and reopen the app."}
