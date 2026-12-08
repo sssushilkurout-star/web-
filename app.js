@@ -289,7 +289,7 @@ window.handleRiderAuthUrl = async function(rawUrl) {
       if (result.error) throw result.error;
       data = result.data;
     }
-    if (data?.user && authType === "recovery") {
+    if (data?.user && (authType === "recovery" || recoveryMode)) {
       showPasswordRecovery();
       toast("Verify your new password to finish recovery.");
       return;
