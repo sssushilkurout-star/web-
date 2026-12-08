@@ -260,7 +260,7 @@ document.addEventListener("keydown",e=>{if(e.key==="Escape")closeModal()});
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"&&currentUser)refreshLive(false)});
 if(!db){$("#authMessage").textContent="Unable to load secure sign-in. Check your internet connection and reopen the app."}
 else{
- db.auth.onAuthStateChange(event=>{if(event==="SIGNED_OUT")showSignedOut()});
+ db.auth.onAuthStateChange(event=>{if(event==="PASSWORD_RECOVERY"){showPasswordRecovery();return}if(event==="SIGNED_OUT"&&!recoveryMode)showSignedOut()});
  db.auth.getSession().then(({data,error})=>{if(error)showSignedOut(error.message);else if(data.session?.user)hydrateSession(data.session.user);else showSignedOut()});
 }
 setAuthMode("login");
