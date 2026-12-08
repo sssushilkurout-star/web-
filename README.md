@@ -14,7 +14,9 @@ NearKart Rider is the delivery-partner app for NearKart. It uses the same Supaba
 - Pickup confirmation and buyer delivery OTP verification on the server.
 - Five incorrect OTP attempts maximum; successful verification marks the order delivered.
 - In-app refresh checks for new assignments every 20 seconds while the app is open.
-- Delivery history and buyer ratings.
+- OTP-verified delivery history with per-order earnings.
+- 100% of the buyer-paid delivery charge is credited to the assigned rider; NearKart commission is ₹0.
+- Today, this-week, this-month and lifetime earnings summaries.
 
 ## Security and privacy
 
@@ -27,7 +29,7 @@ NearKart Rider is the delivery-partner app for NearKart. It uses the same Supaba
 ## Not yet connected
 
 - Native push notifications (the current app refreshes assignments in-app while open).
-- Rider commission, payout and bank settlement ledger (no earnings are fabricated).
+- Bank payout and settlement workflow (earnings are recorded in the in-app ledger; bank transfers are not yet connected).
 - Document/KYC upload and admin verification workflow.
 - Background location tracking and in-app turn-by-turn maps.
 - In-app support ticket submission.
