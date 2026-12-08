@@ -175,7 +175,7 @@ document.addEventListener("click",async e=>{
 $("#partnerCodeForm").addEventListener("submit",async e=>{
  e.preventDefault();if(!currentUser)return;
  const code=$("#partnerCodeInput").value.trim(),button=$("#partnerCodeSubmit");
- if(!/^\\d{4}$/.test(code)){ $("#partnerCodeMessage").textContent="Enter the 4-digit code from your seller.";return; }
+ if(!/^\d{4}$/.test(code)){ $("#partnerCodeMessage").textContent="Enter the 4-digit code from your seller.";return; }
  button.disabled=true;button.textContent="Verifying…";$("#partnerCodeMessage").textContent="";
  try{
   const result=await rpc("rider_complete_delivery_partner_invite",{p_code:code});
