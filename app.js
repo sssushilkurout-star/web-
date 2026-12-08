@@ -140,7 +140,7 @@ function showAuthLoginView(message=""){
 function showPasswordRecovery(){
  recoveryMode=true;currentUser=null;
  document.body.classList.remove("signed-in","signed-out","partner-gate");
- $(".page").forEach(p=>p.classList.toggle("active",p.id==="page-auth"));
+ $( ".page").forEach(p=>p.classList.toggle("active",p.id==="page-auth"));
  $("#authForm").classList.add("hidden");$(".auth-tabs").classList.add("hidden");
  ["forgotPanel","termsPanel"].forEach(id=>$("#"+id).classList.add("hidden"));
  $("#recoveryPanel").classList.remove("hidden");$("#authMessage").classList.add("hidden");
