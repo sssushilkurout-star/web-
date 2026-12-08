@@ -5,7 +5,7 @@ const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_I_ypFDUGPQdtct0U5FMhAQ_02rIepBx
 const db = window.supabase?.createClient ? window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
   auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false }
 }) : null;
-let currentUser = null, riderProfile = null, shopRows = [], deliveryRows = [], riderEarnings = {}, previousActiveIds = new Set(), refreshHandle = null, shopSearchTimer = null;
+let currentUser = null, riderProfile = null, shopRows = [], deliveryRows = [], riderEarnings = {}, previousActiveIds = new Set(), refreshHandle = null, shopSearchTimer = null, recoveryMode = false;
 const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const initials = n => String(n || "Rider").trim().split(/\s+/).slice(0,2).map(x => x[0] || "").join("").toUpperCase();
 const inr = value => new Intl.NumberFormat("en-IN", { style:"currency", currency:"INR", maximumFractionDigits:2 }).format(Number(value || 0));
@@ -15,6 +15,7 @@ function closeModal(){$("#modal").classList.add("hidden")}
 function navigate(page){if(!currentUser&&page!=="auth"){toast("Please sign in to open this section.");page="auth"}const target=$("#page-"+page);if(!target)return;$$(".page").forEach(p=>p.classList.toggle("active",p===target));$$(".nav").forEach(b=>b.classList.toggle("active",b.dataset.page===page));$$(".mobile-tab").forEach(b=>b.classList.toggle("active",b.dataset.page===page));$(".sidebar")?.classList.remove("open");document.documentElement.scrollTo({top:0,behavior:"smooth"});window.scrollTo({top:0,behavior:"smooth"})}
 async function rpc(name,args={}){if(!db)throw new Error("Secure connection unavailable. Check your internet connection.");const {data,error}=await db.rpc(name,args);if(error)throw error;return data}
 function showSignedOut(message=""){
+ recoveryMode=false;showAuthLoginView(message);
  document.body.classList.remove("signed-in","partner-gate");document.body.classList.add("signed-out");currentUser=null;riderProfile=null;shopRows=[];deliveryRows=[];riderEarnings={};
  if(refreshHandle)clearInterval(refreshHandle);refreshHandle=null;
  $("#sidebarRiderName").textContent="Rider account";$("#sidebarRiderStatus").textContent="Sign in to continue";$("#sidebarAvatar").textContent="RK";$("#topAvatar").textContent="RK";$("#signOutBtn").classList.add("hidden");$("button.nav[data-page=auth]").classList.remove("hidden");$$(".mobile-tab").forEach(b=>b.classList.remove("active"));
@@ -125,10 +126,47 @@ function renderHistory(){
  $("#historyList").innerHTML=html||'<div class="empty">▤<b>No completed deliveries yet</b><p>Your OTP-verified delivery earnings will appear here.</p></div>';
 }
 function setAuthMode(mode){
- const reg=mode==="register";$$("[data-auth]").forEach(x=>x.classList.toggle("active",x.dataset.auth===mode));
+ const reg=mode==="register";
+ $("#termsField").classList.toggle("hidden",!reg);$("#forgotPasswordBtn").classList.toggle("hidden",reg);$$("[data-auth]").forEach(x=>x.classList.toggle("active",x.dataset.auth===mode));
  ["nameField","phoneField","vehicleField","vehicleNumberField"].forEach(id=>$("#"+id).classList.toggle("hidden",!reg));
  $("#authSubmit").textContent=reg?"Create rider account":"Sign in securely";$("#authPassword").autocomplete=reg?"new-password":"current-password";
 }
+
+function showAuthLoginView(message=""){
+ $("#authForm").classList.remove("hidden");$(".auth-tabs").classList.remove("hidden");
+ ["forgotPanel","recoveryPanel","termsPanel"].forEach(id=>$("#"+id).classList.add("hidden"));
+ $("#authMessage").classList.remove("hidden");if(message)$("#authMessage").textContent=message;
+}
+function showPasswordRecovery(){
+ recoveryMode=true;currentUser=null;
+ document.body.classList.remove("signed-in","signed-out","partner-gate");
+ $(".page").forEach(p=>p.classList.toggle("active",p.id==="page-auth"));
+ $("#authForm").classList.add("hidden");$(".auth-tabs").classList.add("hidden");
+ ["forgotPanel","termsPanel"].forEach(id=>$("#"+id).classList.add("hidden"));
+ $("#recoveryPanel").classList.remove("hidden");$("#authMessage").classList.add("hidden");
+ $("#recoveryPassword").value="";$("#recoveryConfirm").value="";
+ $("#recoveryMessage").textContent="Choose a new password for your NearKart Rider account.";
+}
+async function requestRiderPasswordReset(){
+ const email=$("#forgotEmail").value.trim().toLowerCase();
+ if(!email||!email.includes("@"))throw new Error("Enter the registered email address.");
+ const {error}=await db.auth.resetPasswordForEmail(email,{redirectTo:"com.nearkart.rider://auth/callback"});
+ if(error)throw error;
+ $("#forgotMessage").textContent="If an account exists for this email, a password reset link has been sent. Open it on this device to set a new password.";
+ toast("Password reset email sent. Check your inbox.");
+}
+async function saveRiderNewPassword(){
+ const password=$("#recoveryPassword").value,confirm=$("#recoveryConfirm").value;
+ if(password.length<8)throw new Error("Use at least 8 characters for your new password.");
+ if(password!==confirm)throw new Error("The passwords do not match.");
+ const {error}=await db.auth.updateUser({password});
+ if(error)throw error;
+ recoveryMode=false;await db.auth.signOut();
+ showAuthLoginView("Password updated successfully. Please sign in with your new password.");
+ setAuthMode("login");$("#authPassword").value="";
+ toast("Password updated successfully.");
+}
+
 async function handleAuth(e){
  e.preventDefault();if(!db)return toast("Supabase connection unavailable.");
  const mode=$("[data-auth].active")?.dataset.auth||"login",email=$("#authEmail").value.trim().toLowerCase(),password=$("#authPassword").value,button=$("#authSubmit");
@@ -136,7 +174,7 @@ async function handleAuth(e){
  try{
   if(mode==="register"){
    const name=$("#authName").value.trim(),phone=$("#authPhone").value.trim(),vehicle=$("#authVehicle").value,vehicleNumber=$("#authVehicleNumber").value.trim();
-   if(name.length<2)throw new Error("Enter your full name.");if(!phone)throw new Error("Enter your mobile number.");if(!vehicle)throw new Error("Select your vehicle type.");
+   if(name.length<2)throw new Error("Enter your full name.");if(!phone)throw new Error("Enter your mobile number.");if(!vehicle)throw new Error("Select your vehicle type.");if(!$("#termsAccepted").checked)throw new Error("Please accept the Rider Terms & Conditions to continue.");
    const {data,error}=await db.auth.signUp({email,password,options:{emailRedirectTo:"com.nearkart.rider://auth/callback",data:{role:"rider",full_name:name,phone,vehicle_type:vehicle,vehicle_number:vehicleNumber}}});
    if(error)throw error;
    if(!data.session){$("#authMessage").textContent="Account created. Check your email and verify it, then return here to sign in.";toast("Email verification required.");return}
@@ -158,7 +196,13 @@ async function updateLocation(){
 
 $("#menuBtn").addEventListener("click",()=>$(".sidebar").classList.toggle("open"));
 $("#todayLabel").textContent=new Intl.DateTimeFormat("en-IN",{weekday:"short",day:"numeric",month:"short"}).format(new Date()).toUpperCase();
-$("#authForm").addEventListener("submit",handleAuth);$$("[data-auth]").forEach(b=>b.addEventListener("click",()=>setAuthMode(b.dataset.auth)));$("#passwordToggle").addEventListener("click",()=>{const input=$("#authPassword"),toggle=$("#passwordToggle"),visible=input.type==="password";input.type=visible?"text":"password";toggle.textContent=visible?"Hide":"Show";toggle.setAttribute("aria-label",visible?"Hide password":"Show password");toggle.setAttribute("aria-pressed",String(visible));});
+$("#authForm").addEventListener("submit",handleAuth);
+$("#forgotPasswordBtn").addEventListener("click",()=>{$("#authForm").classList.add("hidden");$(".auth-tabs").classList.add("hidden");$("#termsPanel").classList.add("hidden");$("#forgotPanel").classList.remove("hidden");$("#forgotEmail").value=$("#authEmail").value.trim();$("#forgotMessage").textContent="";});
+$("#forgotBackBtn").addEventListener("click",showAuthLoginView);
+$("#forgotSubmit").addEventListener("click",async()=>{const b=$("#forgotSubmit");b.disabled=true;b.textContent="Sending…";try{await requestRiderPasswordReset()}catch(e){$("#forgotMessage").textContent=e.message||"Unable to send reset email."}finally{b.disabled=false;b.textContent="Send reset link";}});
+$("#termsLink").addEventListener("click",()=>{$("#authForm").classList.add("hidden");$(".auth-tabs").classList.add("hidden");$("#forgotPanel").classList.add("hidden");$("#termsPanel").classList.remove("hidden");});
+$("#termsBackBtn").addEventListener("click",showAuthLoginView);
+$("#recoverySubmit").addEventListener("click",async()=>{const b=$("#recoverySubmit");b.disabled=true;b.textContent="Updating…";try{await saveRiderNewPassword()}catch(e){$("#recoveryMessage").textContent=e.message||"Unable to update password."}finally{b.disabled=false;b.textContent="Update password";}});$$("[data-auth]").forEach(b=>b.addEventListener("click",()=>setAuthMode(b.dataset.auth)));$("#passwordToggle").addEventListener("click",()=>{const input=$("#authPassword"),toggle=$("#passwordToggle"),visible=input.type==="password";input.type=visible?"text":"password";toggle.textContent=visible?"Hide":"Show";toggle.setAttribute("aria-label",visible?"Hide password":"Show password");toggle.setAttribute("aria-pressed",String(visible));});
 $("#onlineToggle").addEventListener("click",async()=>{
  if(!currentUser||!riderProfile)return toast("Sign in first.");
  try{const next=!riderProfile.online_status;await rpc("rider_set_online_status",{p_online:next});riderProfile.online_status=next;showSignedIn(false);toast(next?"You are now online.":"You are now offline.")}
@@ -211,8 +255,8 @@ $("#profileForm").addEventListener("submit",async e=>{
  try{await rpc("rider_register_profile",{p_name:$("#profileName").value.trim(),p_phone:$("#profilePhone").value.trim(),p_vehicle_type:$("#profileVehicle").value||null,p_vehicle_number:$("#profileVehicleNumber").value.trim()||null});riderProfile=await rpc("rider_get_my_profile");showSignedIn(false);toast("Rider profile updated.")}
  catch(err){$("#profileMsg").textContent=err.message||"Profile update failed."}finally{b.disabled=false}
 });
-$("#supportContact").addEventListener("click",()=>openModal("NearKart Rider support","Support contact details will appear here once NearKart configures its rider support channel."));
-$("#reportIssue").addEventListener("click",()=>openModal("Report an issue","Please use your existing NearKart support channel. In-app ticket submission is not connected yet."));
+$("#supportContact").addEventListener("click",()=>{window.location.href="mailto:ssupportnearkert@gmail.com?subject="+encodeURIComponent("NearKart Rider support");});
+$("#reportIssue").addEventListener("click",()=>{window.location.href="mailto:ssupportnearkert@gmail.com?subject="+encodeURIComponent("NearKart Rider - Report an issue");});
 document.addEventListener("keydown",e=>{if(e.key==="Escape")closeModal()});
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"&&currentUser)refreshLive(false)});
 if(!db){$("#authMessage").textContent="Unable to load secure sign-in. Check your internet connection and reopen the app."}
@@ -229,6 +273,7 @@ window.handleRiderAuthUrl = async function(rawUrl) {
   try {
     const parsed = new URL(rawUrl);
     const params = new URLSearchParams(parsed.hash.startsWith('#') ? parsed.hash.slice(1) : parsed.search.slice(1));
+    const authType = params.get("type") || new URLSearchParams(parsed.search.slice(1)).get("type");
     const errorCode = params.get('error_description') || params.get('error');
     if (errorCode) throw new Error(errorCode.replace(/\+/g, ' '));
     const code = params.get('code');
@@ -244,6 +289,11 @@ window.handleRiderAuthUrl = async function(rawUrl) {
       const result = await db.auth.setSession({ access_token, refresh_token });
       if (result.error) throw result.error;
       data = result.data;
+    }
+    if (data?.user && authType === "recovery") {
+      showPasswordRecovery();
+      toast("Verify your new password to finish recovery.");
+      return;
     }
     if (data?.user) {
       // Email confirmation should verify the address, then require a normal sign-in.
