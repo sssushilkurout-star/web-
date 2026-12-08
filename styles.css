@@ -197,3 +197,7 @@ body.partner-gate #page-partner-code{display:block!important;width:100%}
 .partner-code-card #partnerCodeInput{width:100%;min-height:58px;text-align:center;letter-spacing:12px;font-size:24px;font-weight:800}
 .partner-code-card #partnerCodeMessage{min-height:42px}
 .partner-code-card #partnerSignOutBtn{margin-top:8px}
+
+/* Rider earnings ledger presentation */
+.earnings-counts{margin:0 0 22px;color:#a9bfd6;font-size:12px}.earnings-counts b{color:#edf6ff}.earnings-counts span{padding:0 7px;color:#6884a2}.history-row .earning-amount{color:#59e0bd;font:800 14px Manrope;white-space:nowrap}.history-row small{line-height:1.55}
+@media(max-width:700px){.history-row .earning-amount{font-size:12px}.earnings-counts{font-size:11px}}
