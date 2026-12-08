@@ -35,6 +35,9 @@ jobs:
           distribution: temurin
           java-version: '21'
 
+      - name: Validate Rider JavaScript syntax
+        run: node --check app.js
+
       - name: Install dependencies
         run: npm install
 
