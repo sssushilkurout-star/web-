@@ -13,9 +13,9 @@
         "ACCESS_COARSE_LOCATION",
         "ACCESS_FINE_LOCATION"
       ],
-      "icon": "./assets/icon.png",
+      "icon": "./assets/rider-icon.jpg",
       "adaptiveIcon": {
-        "foregroundImage": "./assets/icon.png",
+        "foregroundImage": "./assets/rider-icon.jpg",
         "backgroundColor": "#071B2B"
       }
     },
@@ -27,6 +27,6 @@
         }
       ]
     ],
-    "icon": "./assets/icon.png"
+    "icon": "./assets/rider-icon.jpg"
   }
 }
