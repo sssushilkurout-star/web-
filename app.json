@@ -12,7 +12,12 @@
       "permissions": [
         "ACCESS_COARSE_LOCATION",
         "ACCESS_FINE_LOCATION"
-      ]
+      ],
+      "icon": "./assets/icon.png",
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/icon.png",
+        "backgroundColor": "#071B2B"
+      }
     },
     "plugins": [
       [
@@ -21,6 +26,7 @@
           "locationWhenInUsePermission": "NearKart Rider uses your location to show nearby shops and update your delivery area."
         }
       ]
-    ]
+    ],
+    "icon": "./assets/icon.png"
   }
 }
