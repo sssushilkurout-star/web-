@@ -27,6 +27,7 @@
         }
       ]
     ],
-    "icon": "./assets/rider-icon.jpg"
+    "icon": "./assets/rider-icon.jpg",
+    "description": "NearKart Rider native delivery partner app"
   }
 }
