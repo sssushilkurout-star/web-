@@ -1,20 +1,25 @@
 {
-  "name": "nearkart-rider",
-  "version": "1.0.0",
+  "name": "nearkart-rider-native",
+  "version": "2.0.0",
   "private": true,
-  "description": "NearKart Rider Android application",
+  "main": "node_modules/expo/AppEntry.js",
   "scripts": {
-    "android:sync": "cap sync android",
-    "android:open": "cap open android"
+    "start": "expo start",
+    "android": "expo run:android",
+    "prebuild": "expo prebuild"
   },
   "dependencies": {
-    "@capacitor/android": "7.4.3",
-    "@capacitor/core": "7.4.3",
-    "@capacitor/app": "7.0.1"
+    "@react-native-async-storage/async-storage": "2.2.0",
+    "@supabase/supabase-js": "2.57.4",
+    "expo": "~54.0.0",
+    "expo-linking": "~8.0.8",
+    "expo-location": "~19.0.7",
+    "react": "19.1.0",
+    "react-native": "0.81.4",
+    "react-native-url-polyfill": "2.0.0"
   },
   "devDependencies": {
-    "@capacitor/assets": "3.0.5",
-    "@capacitor/cli": "7.4.3",
-    "typescript": "^5.9.3"
+    "@types/react": "~19.1.10",
+    "typescript": "~5.9.2"
   }
 }
