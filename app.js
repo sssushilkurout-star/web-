@@ -5,7 +5,7 @@ const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_I_ypFDUGPQdtct0U5FMhAQ_02rIepBx
 const db = window.supabase?.createClient ? window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
   auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false }
 }) : null;
-let currentUser = null, riderProfile = null, shopRows = [], deliveryRows = [], riderEarnings = {}, previousActiveIds = new Set(), refreshHandle = null, shopSearchTimer = null, recoveryMode = false;
+let currentUser = null, riderProfile = null, shopRows = [], deliveryRows = [], riderEarnings = {}, previousActiveIds = new Set(), refreshHandle = null, shopSearchTimer = null, recoveryMode = false, riderLocationWatchId = null, lastLocationUploadAt = 0, lastUploadedCoords = null, riderMaps = new Map();
 const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const initials = n => String(n || "Rider").trim().split(/\s+/).slice(0,2).map(x => x[0] || "").join("").toUpperCase();
 const inr = value => new Intl.NumberFormat("en-IN", { style:"currency", currency:"INR", maximumFractionDigits:2 }).format(Number(value || 0));
@@ -79,7 +79,7 @@ async function refreshLive(first=false){
   riderProfile=p;shopRows=Array.isArray(shops)?shops:[];deliveryRows=Array.isArray(orders)?orders:[];riderEarnings=earnings||{};
   const active=deliveryRows.filter(x=>["accepted","preparing","out_for_delivery"].includes(x.status)),ids=new Set(active.map(x=>x.order_id));
   if(!first&&[...ids].some(id=>!previousActiveIds.has(id))){toast("A new delivery has been assigned to you.");$("#bellBtn").classList.add("has-update")}
-  previousActiveIds=ids;showSignedIn(false);renderShops();renderDeliveries();renderHistory();
+  previousActiveIds=ids;showSignedIn(false);renderShops();renderDeliveries();renderHistory();startActiveRiderTracking();
  }catch(e){toast(e.message||"Couldn't refresh live rider information.")}
 }
 function renderShops(){
@@ -106,8 +106,80 @@ function renderDeliveries(){
   const items=Array.isArray(o.items)?o.items:[],itemText=items.length?items.map(i=>esc(i.name||i.product_name||i.title||"Item")+" × "+esc(i.quantity||i.qty||1)).join(" · "):"Confirm order items with the shop";
   const picked=o.status==="out_for_delivery";
   return '<article class="live-delivery-card"><div class="delivery-top"><span><small>ORDER REFERENCE</small><b>'+esc(o.order_id)+'</b></span><span class="pill '+(picked?"green-pill":"amber-pill")+'">'+(picked?"On the way":"Awaiting pickup")+'</span></div><div class="route"><div class="route-point"><i class="shop-dot"></i><div><small>PICK UP FROM SHOP</small><b>'+esc(o.shop_name)+'</b><p>'+esc(o.shop_address||o.shop_area||"Shop address shared by seller")+'</p><button class="text-btn" data-map="'+esc(o.shop_address||o.shop_name)+'">Navigate to shop ↗</button><p class="tiny muted">'+esc(o.shop_phone||"")+'</p></div></div><div class="route-line"></div><div class="route-point"><i class="buyer-dot"></i><div><small>DELIVER TO BUYER</small><b>'+esc(o.customer_name||"NearKart customer")+'</b><p>'+esc(o.customer_address||o.delivery_area||"Delivery address not available")+'</p><p>'+esc(o.customer_phone||"")+'</p><button class="text-btn" data-map="'+esc(o.customer_address||o.delivery_area||"")+'">Navigate to buyer ↗</button></div></div></div><div class="order-items-summary"><b>Order items</b><p>'+itemText+'</p></div>'+
+  '<div class="rider-map-wrap"><div class="rider-map-heading"><b>Live delivery map</b><span class="live-indicator">● LIVE</span></div><div class="rider-live-map" data-rider-map="'+esc(o.order_id)+'"></div><div class="map-legend"><span><i class="legend-shop"></i> Shop pickup</span><span><i class="legend-rider"></i> Rider</span><span><i class="legend-buyer"></i> Buyer delivery</span></div><p class="map-note" data-map-note="'+esc(o.order_id)+'">Waiting for GPS location…</p></div>'+
   (picked?'<div class="otp-box"><label>Buyer delivery OTP</label><p>Ask the buyer for the OTP only after handing over the parcel.</p><div class="otp-row"><input data-otp-for="'+esc(o.order_id)+'" inputmode="numeric" maxlength="6" placeholder="Enter 6-digit OTP"><button class="primary" data-verify-order="'+esc(o.order_id)+'">Verify & finish</button></div><small>Five incorrect attempts are allowed. Never ask for OTP before handing over the parcel.</small></div>':'<div class="pickup-action"><p class="tiny muted">Confirm pickup only after collecting the parcel from the shop.</p><button class="primary full" data-pickup-order="'+esc(o.order_id)+'">Confirm parcel picked up</button></div>')+'</article>';
  }).join("");
+ renderRiderDeliveryMaps(active);
+}
+
+const validMapCoords = (lat,lng) => Number.isFinite(Number(lat)) && Number.isFinite(Number(lng)) && Math.abs(Number(lat))<=90 && Math.abs(Number(lng))<=180;
+function riderMarkerIcon(kind,label){
+ return L.divIcon({className:"nk-map-marker-wrap",html:'<div class="nk-map-marker '+kind+'">'+label+'</div>',iconSize:[34,42],iconAnchor:[17,38]});
+}
+function renderRiderDeliveryMaps(active){
+ if(!window.L)return;
+ const alive=new Set(active.map(o=>String(o.order_id)));
+ for(const [id,entry] of riderMaps){if(!alive.has(id)){entry.map.remove();riderMaps.delete(id);}}
+ active.forEach(o=>{
+  const id=String(o.order_id),el=document.querySelector('[data-rider-map="'+CSS.escape(id)+'"]');
+  if(!el)return;
+  const shopOk=validMapCoords(o.shop_latitude,o.shop_longitude),buyerOk=validMapCoords(o.buyer_latitude,o.buyer_longitude);
+  let entry=riderMaps.get(id);
+  if(!entry){
+   const center=shopOk?[Number(o.shop_latitude),Number(o.shop_longitude)]:buyerOk?[Number(o.buyer_latitude),Number(o.buyer_longitude)]:[20.5937,78.9629];
+   const map=L.map(el,{zoomControl:true,scrollWheelZoom:false}).setView(center,shopOk||buyerOk?14:5);
+   L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:"© OpenStreetMap"}).addTo(map);
+   entry={map,shop:null,buyer:null,rider:null,route:null,element:el};riderMaps.set(id,entry);
+  }
+  if(shopOk){
+   const p=[Number(o.shop_latitude),Number(o.shop_longitude)];
+   if(entry.shop)entry.shop.setLatLng(p);else entry.shop=L.marker(p,{icon:riderMarkerIcon("shop","S")}).addTo(entry.map).bindPopup("<b>Pickup · "+esc(o.shop_name||"Shop")+"</b><br>"+esc(o.shop_address||o.shop_area||""));
+  }
+  if(buyerOk){
+   const p=[Number(o.buyer_latitude),Number(o.buyer_longitude)];
+   if(entry.buyer)entry.buyer.setLatLng(p);else entry.buyer=L.marker(p,{icon:riderMarkerIcon("buyer","B")}).addTo(entry.map).bindPopup("<b>Delivery · "+esc(o.customer_name||"Buyer")+"</b><br>"+esc(o.customer_address||o.delivery_area||""));
+  }
+  if(shopOk&&buyerOk){
+   const points=[[Number(o.shop_latitude),Number(o.shop_longitude)],[Number(o.buyer_latitude),Number(o.buyer_longitude)]];
+   if(entry.route)entry.route.setLatLngs(points);else entry.route=L.polyline(points,{color:"#18c4dc",weight:4,opacity:.85,dashArray:"8 8"}).addTo(entry.map);
+   entry.map.fitBounds(points,{padding:[35,35],maxZoom:15});
+  }else{
+   const note=document.querySelector('[data-map-note="'+CSS.escape(id)+'"]');
+   if(note)note.textContent=!shopOk&&!buyerOk?"Shop or buyer GPS coordinates are not saved for this order.":!shopOk?"Shop GPS coordinates are not available.":"Buyer GPS coordinates are not available.";
+  }
+ });
+ setTimeout(()=>riderMaps.forEach(x=>x.map.invalidateSize()),120);
+}
+function updateRiderMapPosition(lat,lng){
+ if(!validMapCoords(lat,lng)||!window.L)return;
+ const p=[Number(lat),Number(lng)];
+ riderMaps.forEach(entry=>{
+  if(entry.rider)entry.rider.setLatLng(p);
+  else entry.rider=L.marker(p,{icon:riderMarkerIcon("rider","R"),zIndexOffset:1000}).addTo(entry.map).bindPopup("<b>Your live location</b>");
+  const note=entry.element.closest(".rider-map-wrap")?.querySelector(".map-note");
+  if(note)note.textContent="Your location is updating while this delivery is active.";
+ });
+}
+function startActiveRiderTracking(){
+ const active=deliveryRows.some(o=>["accepted","preparing","out_for_delivery"].includes(o.status));
+ if(!active||!currentUser||!navigator.geolocation){stopActiveRiderTracking();return;}
+ if(riderLocationWatchId!==null)return;
+ riderLocationWatchId=navigator.geolocation.watchPosition(async pos=>{
+  const lat=pos.coords.latitude,lng=pos.coords.longitude;
+  updateRiderMapPosition(lat,lng);
+  const now=Date.now();
+  const moved=!lastUploadedCoords||Math.hypot((lat-lastUploadedCoords.lat)*111000,(lng-lastUploadedCoords.lng)*111000*Math.cos(lat*Math.PI/180))>=25;
+  if(now-lastLocationUploadAt<15000||!moved)return;
+  lastLocationUploadAt=now;
+  try{await rpc("rider_update_location",{p_latitude:lat,p_longitude:lng});lastUploadedCoords={lat,lng};}
+  catch(e){const note=document.querySelector(".rider-map-wrap .map-note");if(note)note.textContent="GPS active; server sync delayed. "+(e.message||"");}
+ },err=>{
+  const note=document.querySelector(".rider-map-wrap .map-note");if(note)note.textContent=err.message||"Allow location access to show your live position.";
+ },{enableHighAccuracy:true,maximumAge:5000,timeout:15000});
+}
+function stopActiveRiderTracking(){
+ if(riderLocationWatchId!==null&&navigator.geolocation){navigator.geolocation.clearWatch(riderLocationWatchId);riderLocationWatchId=null;}
+ riderMaps.forEach(entry=>{if(entry.rider){entry.map.removeLayer(entry.rider);entry.rider=null;}});
 }
 function renderHistory(){
  const completed=deliveryRows.filter(x=>x.status==="delivered");
@@ -217,7 +289,7 @@ $("#signOutBtn").addEventListener("click",async()=>{if(db)await db.auth.signOut(
 $("#shopSearch").addEventListener("input",()=>{clearTimeout(shopSearchTimer);shopSearchTimer=setTimeout(()=>refreshLive(false),350)});
 document.addEventListener("click",async e=>{
  const nav=e.target.closest(".nav[data-page],.mobile-tab[data-page],[data-goto]");
- if(nav){navigate(nav.dataset.page||nav.dataset.goto);return}
+ if(nav){navigate(nav.dataset.page||nav.dataset.goto);if((nav.dataset.page||nav.dataset.goto)==="delivery")setTimeout(()=>riderMaps.forEach(x=>x.map.invalidateSize()),180);return}
  const req=e.target.closest("[data-request-shop]");
  if(req){req.disabled=true;try{const r=await rpc("rider_request_shop_approval",{p_shop_id:req.dataset.requestShop});toast(r.status==="approved"?"This shop has already approved you.":"Rider request sent to the shop.");await refreshLive(false)}catch(err){req.disabled=false;toast(err.message||"Could not send shop request.")}return}
  const pickup=e.target.closest("[data-pickup-order]");
@@ -257,7 +329,7 @@ $("#profileForm").addEventListener("submit",async e=>{
 });
 // Support actions are native mailto:/tel: links in the Rider support screen.
 document.addEventListener("keydown",e=>{if(e.key==="Escape")closeModal()});
-document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"&&currentUser)refreshLive(false)});
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"&&currentUser){refreshLive(false);setTimeout(()=>riderMaps.forEach(x=>x.map.invalidateSize()),250);}});
 if(!db){$("#authMessage").textContent="Unable to load secure sign-in. Check your internet connection and reopen the app."}
 else{
  db.auth.onAuthStateChange(event=>{if(event==="PASSWORD_RECOVERY"){showPasswordRecovery();return}if(event==="SIGNED_OUT"&&!recoveryMode)showSignedOut()});
