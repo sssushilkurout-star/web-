@@ -100,7 +100,7 @@ function renderShops(){
 function renderDeliveries(){
  const active=deliveryRows.filter(x=>["accepted","preparing","out_for_delivery"].includes(x.status));
  $("#deliveryStatus").textContent=active.length?active.length+" active":"Waiting for assignment";
- if(!active.length){$("#lockedDelivery").classList.remove("hidden");$("#activeDelivery").classList.add("hidden");$("#activeDelivery").innerHTML="";return}
+ if(!active.length){$("#lockedDelivery").classList.remove("hidden");$("#activeDelivery").classList.add("hidden");$("#activeDelivery").innerHTML="";renderRiderDeliveryMaps(active);return}
  $("#lockedDelivery").classList.add("hidden");$("#activeDelivery").classList.remove("hidden");
  $("#activeDelivery").innerHTML=active.map(o=>{
   const items=Array.isArray(o.items)?o.items:[],itemText=items.length?items.map(i=>esc(i.name||i.product_name||i.title||"Item")+" × "+esc(i.quantity||i.qty||1)).join(" · "):"Confirm order items with the shop";
