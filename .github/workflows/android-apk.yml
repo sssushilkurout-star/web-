@@ -28,12 +28,14 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
+          cache: npm
 
       - name: Set up Java
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '21'
+          cache: gradle
 
       - name: Validate Rider JavaScript syntax
         run: node --check app.js
@@ -153,7 +155,14 @@ jobs:
         run: |
           cd android
           chmod +x gradlew
-          ./gradlew assembleDebug
+          for attempt in 1 2 3 4; do
+            if ./gradlew assembleDebug; then exit 0; fi
+            if [ "$attempt" -lt 4 ]; then
+              echo "Gradle dependency/build attempt $attempt failed; retrying after $((attempt * 30)) seconds."
+              sleep $((attempt * 30))
+            fi
+          done
+          exit 1
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
