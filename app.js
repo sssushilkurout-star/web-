@@ -17,7 +17,7 @@ async function rpc(name,args={}){if(!db)throw new Error("Secure connection unava
 function showSignedOut(message=""){
  recoveryMode=false;showAuthLoginView(message);
  document.body.classList.remove("signed-in","partner-gate");document.body.classList.add("signed-out");currentUser=null;riderProfile=null;shopRows=[];deliveryRows=[];riderEarnings={};
- if(refreshHandle)clearInterval(refreshHandle);refreshHandle=null;
+ if(refreshHandle)clearInterval(refreshHandle);refreshHandle=null;stopActiveRiderTracking();
  $("#sidebarRiderName").textContent="Rider account";$("#sidebarRiderStatus").textContent="Sign in to continue";$("#sidebarAvatar").textContent="RK";$("#topAvatar").textContent="RK";$("#signOutBtn").classList.add("hidden");$("button.nav[data-page=auth]").classList.remove("hidden");$$(".mobile-tab").forEach(b=>b.classList.remove("active"));
  $("#onlineToggle").disabled=true;$("#onlineTitle").textContent="Sign in to go online";$("#onlineSub").textContent="Your availability is shared only after a shop approves your rider profile.";
  $("#homeShops").innerHTML="";$("#requestShops").innerHTML="";$("#lockedDelivery").classList.remove("hidden");$("#activeDelivery").classList.add("hidden");$("#activeDelivery").innerHTML="";
@@ -112,7 +112,7 @@ function renderDeliveries(){
  renderRiderDeliveryMaps(active);
 }
 
-const validMapCoords = (lat,lng) => Number.isFinite(Number(lat)) && Number.isFinite(Number(lng)) && Math.abs(Number(lat))<=90 && Math.abs(Number(lng))<=180;
+const validMapCoords = (lat,lng) => lat!==null && lat!==undefined && lat!=="" && lng!==null && lng!==undefined && lng!=="" && Number.isFinite(Number(lat)) && Number.isFinite(Number(lng)) && Math.abs(Number(lat))<=90 && Math.abs(Number(lng))<=180;
 function riderMarkerIcon(kind,label){
  return L.divIcon({className:"nk-map-marker-wrap",html:'<div class="nk-map-marker '+kind+'">'+label+'</div>',iconSize:[34,42],iconAnchor:[17,38]});
 }
