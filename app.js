@@ -125,6 +125,7 @@ function renderRiderDeliveryMaps(active){
   if(!el)return;
   const shopOk=validMapCoords(o.shop_latitude,o.shop_longitude),buyerOk=validMapCoords(o.buyer_latitude,o.buyer_longitude);
   let entry=riderMaps.get(id);
+  if(entry&&entry.element!==el){entry.map.remove();riderMaps.delete(id);entry=null;}
   if(!entry){
    const center=shopOk?[Number(o.shop_latitude),Number(o.shop_longitude)]:buyerOk?[Number(o.buyer_latitude),Number(o.buyer_longitude)]:[20.5937,78.9629];
    const map=L.map(el,{zoomControl:true,scrollWheelZoom:false}).setView(center,shopOk||buyerOk?14:5);
