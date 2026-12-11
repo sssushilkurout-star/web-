@@ -163,8 +163,12 @@ function updateRiderMapPosition(lat,lng){
  });
 }
 async function getNativeGeolocation(){
+ const platform=window.Capacitor?.getPlatform?.();
+ const isNative=window.Capacitor?.isNativePlatform?.()===true||platform==="android"||platform==="ios";
+ // On the ordinary website use the browser Geolocation API; the native plugin's
+ // requestPermissions() method is intentionally reserved for installed apps.
+ if(!isNative)return null;
  if(window.NKGeolocation)return window.NKGeolocation;
- if(!window.Capacitor?.isNativePlatform?.())return null;
  await new Promise((resolve,reject)=>{
   const timer=setTimeout(()=>reject(new Error("Native location service is still loading. Please try again.")),7000);
   window.addEventListener("nk-geolocation-ready",()=>{clearTimeout(timer);resolve();},{once:true});
