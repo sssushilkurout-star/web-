@@ -5,7 +5,7 @@ const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_I_ypFDUGPQdtct0U5FMhAQ_02rIepBx
 const db = window.supabase?.createClient ? window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
   auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false }
 }) : null;
-let currentUser = null, riderProfile = null, shopRows = [], deliveryRows = [], assignmentRequests = [], riderEarnings = {}, previousActiveIds = new Set(), refreshHandle = null, shopSearchTimer = null, recoveryMode = false, riderLocationWatchId = null, riderLocationProvider = null, lastLocationUploadAt = 0, lastUploadedCoords = null, riderMaps = new Map();
+let currentUser = null, riderProfile = null, shopRows = [], deliveryRows = [], assignmentRequests = [], riderEarnings = {}, previousActiveIds = new Set(), refreshHandle = null, shopSearchTimer = null, recoveryMode = false, riderLocationWatchId = null, riderLocationProvider = null, riderLocationHeartbeatTimer = null, lastLocationUploadAt = 0, lastUploadedCoords = null, riderMaps = new Map();
 const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const initials = n => String(n || "Rider").trim().split(/\s+/).slice(0,2).map(x => x[0] || "").join("").toUpperCase();
 const inr = value => new Intl.NumberFormat("en-IN", { style:"currency", currency:"INR", maximumFractionDigits:2 }).format(Number(value || 0));
@@ -247,6 +247,13 @@ async function startActiveRiderTracking(){
  const active=deliveryRows.some(o=>["accepted","preparing","out_for_delivery"].includes(o.status));
  const shouldTrack=!!currentUser&&(!!riderProfile?.online_status||active);
  if(!shouldTrack){stopActiveRiderTracking();return;}
+ if(riderLocationHeartbeatTimer===null){
+  riderLocationHeartbeatTimer=setInterval(async()=>{
+   if(document.visibilityState!=="visible"||!currentUser||!riderProfile?.online_status)return;
+   try{const pos=await getRiderPosition();await handleRiderPosition(pos);}
+   catch(error){const note=document.querySelector(".rider-map-wrap .map-note");if(note)note.textContent=locationErrorMessage(error);}
+  },60000);
+ }
  if(riderLocationWatchId!==null)return;
  try{
   const provider=await requestLocationAccess();
@@ -281,6 +288,7 @@ async function handleRiderPosition(pos){
  catch(e){const note=document.querySelector(".rider-map-wrap .map-note");if(note)note.textContent="GPS is active, but server sync failed. "+(e.message||"");}
 }
 function stopActiveRiderTracking(){
+ if(riderLocationHeartbeatTimer!==null){clearInterval(riderLocationHeartbeatTimer);riderLocationHeartbeatTimer=null;}
  if(riderLocationWatchId!==null){
   if(riderLocationProvider==="native"&&window.NKGeolocation)window.NKGeolocation.clearWatch({id:riderLocationWatchId}).catch(()=>{});
   else if(riderLocationProvider==="web"&&navigator.geolocation)navigator.geolocation.clearWatch(riderLocationWatchId);
