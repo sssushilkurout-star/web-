@@ -45,6 +45,8 @@ jobs:
         run: |
           mkdir -p www assets
           cp index.html styles.css app.js manifest.json Screenshot_20261207_175938_Claude.jpg www/
+          cp native-plugins.js www/
+          npx esbuild native-plugins.js --bundle --format=iife --platform=browser --target=es2020 --outfile=www/native-plugins.bundle.js
           cp Screenshot_20261207_175938_Claude.jpg assets/icon-source.jpg
           python -m pip install --quiet Pillow
           python - <<'PY'
