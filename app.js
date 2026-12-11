@@ -64,7 +64,7 @@ async function hydrateSession(user){
   if(refreshHandle)clearInterval(refreshHandle);
   refreshHandle=setInterval(()=>{if(document.visibilityState!=="hidden"&&currentUser)refreshLive(false)},20000);
  }catch(e){
-  showPartnerCodeGate(user);
+  showSignedOut("Unable to load your Rider profile. Check your internet connection and sign in again. "+(e?.message||""));
  }
 }
 async function refreshLive(first=false){
@@ -80,7 +80,8 @@ async function refreshLive(first=false){
   const active=deliveryRows.filter(x=>["accepted","preparing","out_for_delivery"].includes(x.status)),ids=new Set(active.map(x=>x.order_id));
   if(!first&&[...ids].some(id=>!previousActiveIds.has(id))){toast("A new delivery has been assigned to you.");$("#bellBtn").classList.add("has-update")}
   previousActiveIds=ids;showSignedIn(false);renderShops();renderDeliveries();renderHistory();startActiveRiderTracking();
- }catch(e){toast(e.message||"Couldn't refresh live rider information.")}
+  return true;
+ }catch(e){toast(e.message||"Couldn't refresh live rider information.");return false}
 }
 function renderShops(){
  const html=shopRows.map(s=>{
@@ -348,9 +349,10 @@ async function refreshNearbyShops(){
  if(button){button.disabled=true;button.textContent="Refreshing…";}
  try{
   // Refresh GPS first so the nearby-shop distance query uses the latest saved rider coordinates.
-  await updateLocation({refreshAfter:false,silent:true});
-  await refreshLive(false);
-  toast("Nearby shops refreshed.");
+  const locationUpdated=await updateLocation({refreshAfter:false,silent:true});
+  const dataUpdated=await refreshLive(false);
+  if(!dataUpdated)throw new Error("Shop data could not be loaded. Check your internet connection and retry.");
+  toast(locationUpdated?"Nearby shops and GPS location refreshed.":"Shops refreshed, but GPS is unavailable. Allow Rider location permission to calculate nearby distances.");
  }catch(error){toast(error.message||"Could not refresh nearby shops.");}
  finally{if(button){button.disabled=false;button.textContent="Refresh";}}
 }
