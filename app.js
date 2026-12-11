@@ -5,7 +5,7 @@ const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_I_ypFDUGPQdtct0U5FMhAQ_02rIepBx
 const db = window.supabase?.createClient ? window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
   auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false }
 }) : null;
-let currentUser = null, riderProfile = null, shopRows = [], deliveryRows = [], riderEarnings = {}, previousActiveIds = new Set(), refreshHandle = null, shopSearchTimer = null, recoveryMode = false, riderLocationWatchId = null, riderLocationProvider = null, lastLocationUploadAt = 0, lastUploadedCoords = null, riderMaps = new Map();
+let currentUser = null, riderProfile = null, shopRows = [], deliveryRows = [], assignmentRequests = [], riderEarnings = {}, previousActiveIds = new Set(), refreshHandle = null, shopSearchTimer = null, recoveryMode = false, riderLocationWatchId = null, riderLocationProvider = null, lastLocationUploadAt = 0, lastUploadedCoords = null, riderMaps = new Map();
 const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const initials = n => String(n || "Rider").trim().split(/\s+/).slice(0,2).map(x => x[0] || "").join("").toUpperCase();
 const inr = value => new Intl.NumberFormat("en-IN", { style:"currency", currency:"INR", maximumFractionDigits:2 }).format(Number(value || 0));
@@ -70,15 +70,17 @@ async function hydrateSession(user){
 async function refreshLive(first=false){
  if(!currentUser)return;
  try{
-  const [p,shops,orders,earnings]=await Promise.all([
+  const [p,shops,orders,earnings,offers]=await Promise.all([
    rpc("rider_get_my_profile"),
    rpc("rider_list_available_shops",{p_search:$("#shopSearch")?.value?.trim()||null}),
    rpc("rider_get_my_deliveries"),
-   rpc("rider_get_my_earnings")
+   rpc("rider_get_my_earnings"),
+   rpc("rider_get_my_assignment_requests")
   ]);
   riderProfile=p;shopRows=Array.isArray(shops)?shops:[];deliveryRows=Array.isArray(orders)?orders:[];riderEarnings=earnings||{};
+  assignmentRequests=Array.isArray(offers)?offers:[];
   const active=deliveryRows.filter(x=>["accepted","preparing","out_for_delivery"].includes(x.status)),ids=new Set(active.map(x=>x.order_id));
-  if(!first&&[...ids].some(id=>!previousActiveIds.has(id))){toast("A new delivery has been assigned to you.");$("#bellBtn").classList.add("has-update")}
+  if(!first&&[...ids].some(id=>!previousActiveIds.has(id))){toast("A rider-approved delivery is now active.");$("#bellBtn").classList.add("has-update")}
   previousActiveIds=ids;showSignedIn(false);renderShops();renderDeliveries();renderHistory();startActiveRiderTracking();
   return true;
  }catch(e){toast(e.message||"Couldn't refresh live rider information.");return false}
@@ -100,19 +102,24 @@ function renderShops(){
 }
 function renderDeliveries(){
  const active=deliveryRows.filter(x=>["accepted","preparing","out_for_delivery"].includes(x.status));
- $("#deliveryStatus").textContent=active.length?active.length+" active":"Waiting for assignment";
- if(!active.length){$("#lockedDelivery").classList.remove("hidden");$("#activeDelivery").classList.add("hidden");$("#activeDelivery").innerHTML="";renderRiderDeliveryMaps(active);return}
+ const offers=assignmentRequests||[];
+ $("#deliveryStatus").textContent=active.length?active.length+" active":offers.length?offers.length+" new offer(s)":"Waiting for assignment";
+ if(!active.length&&!offers.length){$("#lockedDelivery").classList.remove("hidden");$("#activeDelivery").classList.add("hidden");$("#activeDelivery").innerHTML="";renderRiderDeliveryMaps(active);return}
  $("#lockedDelivery").classList.add("hidden");$("#activeDelivery").classList.remove("hidden");
- $("#activeDelivery").innerHTML=active.map(o=>{
+ const offerHtml=offers.map(o=>{
+  const items=Array.isArray(o.items)?o.items:[],summary=items.length?items.map(i=>esc(i.name||i.product_name||i.title||"Item")+" × "+esc(i.quantity||i.qty||1)).join(" · "):"Order items shared after acceptance";
+  return '<article class="live-delivery-card rider-offer-card"><div class="delivery-top"><span><small>DELIVERY OFFER</small><b>'+esc(o.order_id)+'</b></span><span class="pill amber-pill">Respond within 90 sec</span></div><div class="route"><div class="route-point"><i class="shop-dot"></i><div><small>PICK UP FROM SHOP</small><b>'+esc(o.shop_name||"NearKart shop")+'</b><p>'+esc(o.shop_address||o.shop_area||"Pickup address")+'</p></div></div><div class="route-line"></div><div class="route-point"><i class="buyer-dot"></i><div><small>DELIVER TO BUYER</small><b>'+esc(o.customer_name||"NearKart customer")+'</b><p>'+esc(o.customer_address||o.delivery_area||"Delivery address shared after acceptance")+'</p></div></div></div><div class="order-items-summary"><b>Order items</b><p>'+summary+'</p></div><div class="offer-actions"><button class="primary" data-accept-offer="'+esc(o.request_id)+'">Accept delivery</button><button class="secondary" data-reject-offer="'+esc(o.request_id)+'">Reject</button></div></article>';
+ }).join("");
+ const deliveryHtml=active.map(o=>{
   const items=Array.isArray(o.items)?o.items:[],itemText=items.length?items.map(i=>esc(i.name||i.product_name||i.title||"Item")+" × "+esc(i.quantity||i.qty||1)).join(" · "):"Confirm order items with the shop";
   const picked=o.status==="out_for_delivery";
   return '<article class="live-delivery-card"><div class="delivery-top"><span><small>ORDER REFERENCE</small><b>'+esc(o.order_id)+'</b></span><span class="pill '+(picked?"green-pill":"amber-pill")+'">'+(picked?"On the way":"Awaiting pickup")+'</span></div><div class="route"><div class="route-point"><i class="shop-dot"></i><div><small>PICK UP FROM SHOP</small><b>'+esc(o.shop_name)+'</b><p>'+esc(o.shop_address||o.shop_area||"Shop address shared by seller")+'</p><button class="text-btn" data-map="'+esc(o.shop_address||o.shop_name)+'">Navigate to shop ↗</button><p class="tiny muted">'+esc(o.shop_phone||"")+'</p></div></div><div class="route-line"></div><div class="route-point"><i class="buyer-dot"></i><div><small>DELIVER TO BUYER</small><b>'+esc(o.customer_name||"NearKart customer")+'</b><p>'+esc(o.customer_address||o.delivery_area||"Delivery address not available")+'</p><p>'+esc(o.customer_phone||"")+'</p><button class="text-btn" data-map="'+esc(o.customer_address||o.delivery_area||"")+'">Navigate to buyer ↗</button></div></div></div><div class="order-items-summary"><b>Order items</b><p>'+itemText+'</p></div>'+
   '<div class="rider-map-wrap"><div class="rider-map-heading"><b>Live delivery map</b><span class="live-indicator">● LIVE</span></div><div class="rider-live-map" data-rider-map="'+esc(o.order_id)+'"></div><div class="map-legend"><span><i class="legend-shop"></i> Shop pickup</span><span><i class="legend-rider"></i> Rider</span><span><i class="legend-buyer"></i> Buyer delivery</span></div><p class="map-note" data-map-note="'+esc(o.order_id)+'">Waiting for GPS location…</p></div>'+
   (picked?'<div class="otp-box"><label>Buyer delivery OTP</label><p>Ask the buyer for the OTP only after handing over the parcel.</p><div class="otp-row"><input data-otp-for="'+esc(o.order_id)+'" inputmode="numeric" maxlength="6" placeholder="Enter 6-digit OTP"><button class="primary" data-verify-order="'+esc(o.order_id)+'">Verify & finish</button></div><small>Five incorrect attempts are allowed. Never ask for OTP before handing over the parcel.</small></div>':'<div class="pickup-action"><p class="tiny muted">Confirm pickup only after collecting the parcel from the shop.</p><button class="primary full" data-pickup-order="'+esc(o.order_id)+'">Confirm parcel picked up</button></div>')+'</article>';
  }).join("");
+ $("#activeDelivery").innerHTML=offerHtml+deliveryHtml;
  renderRiderDeliveryMaps(active);
 }
-
 const validMapCoords = (lat,lng) => lat!==null && lat!==undefined && lat!=="" && lng!==null && lng!==undefined && lng!=="" && Number.isFinite(Number(lat)) && Number.isFinite(Number(lng)) && Math.abs(Number(lat))<=90 && Math.abs(Number(lng))<=180;
 function riderMarkerIcon(kind,label){
  return L.divIcon({className:"nk-map-marker-wrap",html:'<div class="nk-map-marker '+kind+'">'+label+'</div>',iconSize:[34,42],iconAnchor:[17,38]});
@@ -143,7 +150,8 @@ function renderRiderDeliveryMaps(active){
   }
   if(shopOk&&buyerOk){
    const points=[[Number(o.shop_latitude),Number(o.shop_longitude)],[Number(o.buyer_latitude),Number(o.buyer_longitude)]];
-   if(entry.route)entry.route.setLatLngs(points);else entry.route=L.polyline(points,{color:"#18c4dc",weight:4,opacity:.85,dashArray:"8 8"}).addTo(entry.map);
+   entry.shopPoint=points[0];entry.buyerPoint=points[1];
+   drawRoadRoute(entry,points,id);
    entry.map.fitBounds(points,{padding:[35,35],maxZoom:15});
   }else{
    const note=document.querySelector('[data-map-note="'+CSS.escape(id)+'"]');
@@ -152,12 +160,38 @@ function renderRiderDeliveryMaps(active){
  });
  setTimeout(()=>riderMaps.forEach(x=>x.map.invalidateSize()),120);
 }
+async function drawRoadRoute(entry,points,id){
+ const key=points.map(p=>p.join(",")).join("|");
+ if(entry.routeKey===key)return;
+ entry.routeKey=key;
+ try{
+  const coords=points.map(p=>p[1]+","+p[0]).join(";");
+  const response=await fetch("https://router.project-osrm.org/route/v1/driving/"+coords+"?overview=full&geometries=geojson");
+  if(!response.ok)throw new Error("Road route unavailable");
+  const data=await response.json(),route=data?.routes?.[0]?.geometry?.coordinates;
+  if(entry.routeKey!==key||!Array.isArray(route)||!route.length)throw new Error("Road route unavailable");
+  const latlngs=route.map(p=>[p[1],p[0]]);
+  if(entry.route)entry.route.setLatLngs(latlngs);else entry.route=L.polyline(latlngs,{color:"#18c4dc",weight:5,opacity:.9}).addTo(entry.map);
+  const bounds=[...latlngs];if(entry.rider)bounds.push(entry.rider.getLatLng());
+  entry.map.fitBounds(bounds,{padding:[35,35],maxZoom:15});
+  const note=document.querySelector('[data-map-note="'+CSS.escape(id)+'"]');if(note)note.textContent="Road route loaded · Rider GPS updates live.";
+ }catch(_){
+  if(entry.routeKey!==key)return;
+  if(entry.route)entry.route.setLatLngs(points);else entry.route=L.polyline(points,{color:"#18c4dc",weight:4,opacity:.85,dashArray:"8 8"}).addTo(entry.map);
+  const note=document.querySelector('[data-map-note="'+CSS.escape(id)+'"]');if(note)note.textContent="Road route unavailable. Showing pickup-to-delivery direction.";
+ }
+}
 function updateRiderMapPosition(lat,lng){
  if(!validMapCoords(lat,lng)||!window.L)return;
  const p=[Number(lat),Number(lng)];
  riderMaps.forEach(entry=>{
+  const firstFix=!entry.rider;
   if(entry.rider)entry.rider.setLatLng(p);
   else entry.rider=L.marker(p,{icon:riderMarkerIcon("rider","R"),zIndexOffset:1000}).addTo(entry.map).bindPopup("<b>Your live location</b>");
+  if(firstFix){
+   const bounds=[p];if(entry.shopPoint)bounds.push(entry.shopPoint);if(entry.buyerPoint)bounds.push(entry.buyerPoint);
+   if(bounds.length>1)entry.map.fitBounds(bounds,{padding:[35,35],maxZoom:15});
+  }else entry.map.panInside(p,{padding:[35,35]});
   const note=entry.element.closest(".rider-map-wrap")?.querySelector(".map-note");
   if(note)note.textContent="Your location is updating while this delivery is active.";
  });
@@ -387,6 +421,10 @@ document.addEventListener("click",async e=>{
  if(nav){navigate(nav.dataset.page||nav.dataset.goto);if((nav.dataset.page||nav.dataset.goto)==="delivery")setTimeout(()=>riderMaps.forEach(x=>x.map.invalidateSize()),180);return}
  const req=e.target.closest("[data-request-shop]");
  if(req){req.disabled=true;try{const r=await rpc("rider_request_shop_approval",{p_shop_id:req.dataset.requestShop});toast(r.status==="approved"?"This shop has already approved you.":"Rider request sent to the shop.");await refreshLive(false)}catch(err){req.disabled=false;toast(err.message||"Could not send shop request.")}return}
+ const acceptOffer=e.target.closest("[data-accept-offer]");
+ if(acceptOffer){acceptOffer.disabled=true;try{const r=await rpc("rider_respond_delivery_request",{p_request_id:acceptOffer.dataset.acceptOffer,p_decision:"accept"});if(!r?.success)throw new Error("Could not accept this delivery.");toast("Delivery accepted. Pickup, delivery and live GPS are now on your map.");await refreshLive(false)}catch(err){acceptOffer.disabled=false;toast(err.message||"Could not accept delivery.")}return}
+ const rejectOffer=e.target.closest("[data-reject-offer]");
+ if(rejectOffer){rejectOffer.disabled=true;try{await rpc("rider_respond_delivery_request",{p_request_id:rejectOffer.dataset.rejectOffer,p_decision:"reject"});toast("Delivery request rejected. The seller can choose another rider.");await refreshLive(false)}catch(err){rejectOffer.disabled=false;toast(err.message||"Could not reject delivery.")}return}
  const pickup=e.target.closest("[data-pickup-order]");
  if(pickup){pickup.disabled=true;try{await rpc("rider_mark_picked_up",{p_order_id:pickup.dataset.pickupOrder});toast("Pickup confirmed. Ask the buyer for OTP after delivery.");await refreshLive(false)}catch(err){pickup.disabled=false;toast(err.message||"Pickup could not be confirmed.")}return}
  const verify=e.target.closest("[data-verify-order]");
