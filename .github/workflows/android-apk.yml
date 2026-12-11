@@ -8,6 +8,7 @@ on:
       - 'index.html'
       - 'styles.css'
       - 'app.js'
+      - 'native-plugins.js'
       - 'manifest.json'
       - 'Screenshot_20261207_175938_Claude.jpg'
       - 'package.json'
