@@ -27,6 +27,13 @@ function openModal(t,m){$("#modalTitle").textContent=t;$("#modalText").textConte
 function closeModal(){$("#modal").classList.add("hidden")}
 function navigate(page){if(!currentUser&&page!=="auth"){toast("Please sign in to open this section.");page="auth"}const target=$("#page-"+page);if(!target)return;$$(".page").forEach(p=>p.classList.toggle("active",p===target));$$(".nav").forEach(b=>b.classList.toggle("active",b.dataset.page===page));$$(".mobile-tab").forEach(b=>b.classList.toggle("active",b.dataset.page===page));$(".sidebar")?.classList.remove("open");document.documentElement.scrollTo({top:0,behavior:"smooth"});window.scrollTo({top:0,behavior:"smooth"})}
 async function rpc(name,args={}){if(!db)throw new Error("Secure connection unavailable. Check your internet connection.");const {data,error}=await db.rpc(name,args);if(error)throw error;return data}
+async function openRiderDeliveryFromPush(){
+ if(!currentUser)return;
+ const refreshed=await refreshLive(false);
+ navigate("delivery");
+ if(refreshed&&assignmentRequests.length)toast("New delivery request. Accept or reject it within 2 minutes.");
+ setTimeout(()=>riderMaps.forEach(x=>x.map.invalidateSize()),180);
+}
 async function registerRiderPushToken(){
  if(!currentUser||!window.Capacitor?.isNativePlatform?.()||window.Capacitor.getPlatform?.()!=="android"||!window.NKPushNotifications)return;
  try{
@@ -35,15 +42,40 @@ async function registerRiderPushToken(){
   if(permission.receive!=="granted")permission=await Push.requestPermissions();
   if(permission.receive!=="granted")return;
   if(!nkPushListenersRegistered){
-   nkPushListenersRegistered=true;
    await Push.addListener("registration",async token=>{
     try{if(token?.value)await rpc("register_push_token",{p_token:token.value,p_platform:"android-fcm",p_device_name:"NearKart Rider Android"})}
     catch(error){console.warn("Rider FCM token registration failed:",error?.message||error)}
    });
    await Push.addListener("registrationError",error=>console.warn("Rider FCM registration error:",error));
+   await Push.addListener("pushNotificationReceived",async notification=>{
+    const type=notification?.data?.type||"";
+    if(type==="rider_delivery_request"){
+     await openRiderDeliveryFromPush();
+    }else{
+     await refreshLive(false);
+     toast(notification?.title||"NearKart update received.");
+    }
+   });
+   await Push.addListener("pushNotificationActionPerformed",async action=>{
+    const type=action?.notification?.data?.type||"";
+    if(type==="rider_delivery_request"){
+     await openRiderDeliveryFromPush();
+    }else{
+     await refreshLive(false);
+     navigate("delivery");
+    }
+   });
+   nkPushListenersRegistered=true;
+  }
+  // FCM uses these channel IDs. Create high-importance Android channels before token registration.
+  if(Push.createChannel){
+   await Promise.all([
+    Push.createChannel({id:"orders_v3",name:"Delivery requests",description:"New NearKart delivery assignments",importance:5,sound:"default",vibration:true}),
+    Push.createChannel({id:"offers_v3",name:"NearKart offers",description:"Nearby shop and service updates",importance:4,sound:"default",vibration:true})
+   ]);
   }
   await Push.register();
- }catch(error){console.warn("Rider push setup failed:",error?.message||error)}
+ }catch(error){console.warn("Rider push setup failed:",error?.message||error);nkPushListenersRegistered=false}
 }
 function showSignedOut(message=""){
  recoveryMode=false;showAuthLoginView(message);
