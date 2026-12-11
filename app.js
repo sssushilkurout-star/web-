@@ -440,11 +440,27 @@ async function refreshNearbyShops(){
  finally{if(button){button.disabled=false;button.textContent="Refresh";}}
 }
 
-document.addEventListener("visibilitychange",async()=>{
- if(document.visibilityState==="visible"&&currentUser){
-  if(riderProfile?.online_status)await updateLocation({refreshAfter:false,silent:true});
-  await refreshLive(false);
- }
+// A single resume path handles both browser tab visibility and native Android resume.
+let riderResumePromise=null;
+async function handleRiderResume(){
+ if(!currentUser||document.visibilityState==="hidden")return;
+ if(riderResumePromise)return riderResumePromise;
+ riderResumePromise=(async()=>{
+  // Refresh server state first so online/active-delivery status is current.
+  const refreshed=await refreshLive(false);
+  if(!refreshed)return;
+  const hasActiveDelivery=deliveryRows.some(o=>["accepted","preparing","out_for_delivery"].includes(o.status));
+  if(riderProfile?.online_status||hasActiveDelivery){
+   await updateLocation({refreshAfter:false,silent:true});
+   // Re-query after GPS sync so nearby distances and map data use the fresh point.
+   await refreshLive(false);
+  }
+  setTimeout(()=>riderMaps.forEach(entry=>entry.map.invalidateSize()),250);
+ })().finally(()=>{riderResumePromise=null;});
+ return riderResumePromise;
+}
+document.addEventListener("visibilitychange",()=>{
+ if(document.visibilityState==="visible")handleRiderResume();
 });
 $("#menuBtn").addEventListener("click",()=>$(".sidebar").classList.toggle("open"));
 $("#todayLabel").textContent=new Intl.DateTimeFormat("en-IN",{weekday:"short",day:"numeric",month:"short"}).format(new Date()).toUpperCase();
@@ -524,7 +540,12 @@ $("#profileForm").addEventListener("submit",async e=>{
 });
 // Support actions are native mailto:/tel: links in the Rider support screen.
 document.addEventListener("keydown",e=>{if(e.key==="Escape")closeModal()});
-document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"&&currentUser){refreshLive(false);setTimeout(()=>riderMaps.forEach(x=>x.map.invalidateSize()),250);}});
+// Native appStateChange is emitted by @capacitor/app when Android returns to foreground.
+if(window.NKApp?.addListener){
+ window.NKApp.addListener("appStateChange",({isActive})=>{
+  if(isActive)handleRiderResume();
+ }).catch(error=>console.warn("Rider resume listener could not be registered:",error?.message||error));
+}
 if(!db){$("#authMessage").textContent="Unable to load secure sign-in. Check your internet connection and reopen the app."}
 else{
  db.auth.onAuthStateChange(event=>{if(event==="PASSWORD_RECOVERY"){showPasswordRecovery();return}if(event==="SIGNED_OUT"&&!recoveryMode)showSignedOut()});
