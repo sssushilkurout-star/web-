@@ -5,7 +5,7 @@ const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_I_ypFDUGPQdtct0U5FMhAQ_02rIepBx
 const db = window.supabase?.createClient ? window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
   auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false }
 }) : null;
-let currentUser = null, riderProfile = null, shopRows = [], deliveryRows = [], riderEarnings = {}, previousActiveIds = new Set(), refreshHandle = null, shopSearchTimer = null, recoveryMode = false, riderLocationWatchId = null, lastLocationUploadAt = 0, lastUploadedCoords = null, riderMaps = new Map();
+let currentUser = null, riderProfile = null, shopRows = [], deliveryRows = [], riderEarnings = {}, previousActiveIds = new Set(), refreshHandle = null, shopSearchTimer = null, recoveryMode = false, riderLocationWatchId = null, riderLocationProvider = null, lastLocationUploadAt = 0, lastUploadedCoords = null, riderMaps = new Map();
 const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const initials = n => String(n || "Rider").trim().split(/\s+/).slice(0,2).map(x => x[0] || "").join("").toUpperCase();
 const inr = value => new Intl.NumberFormat("en-IN", { style:"currency", currency:"INR", maximumFractionDigits:2 }).format(Number(value || 0));
@@ -161,25 +161,87 @@ function updateRiderMapPosition(lat,lng){
   if(note)note.textContent="Your location is updating while this delivery is active.";
  });
 }
-function startActiveRiderTracking(){
+async function getNativeGeolocation(){
+ if(window.NKGeolocation)return window.NKGeolocation;
+ if(!window.Capacitor?.isNativePlatform?.())return null;
+ await new Promise((resolve,reject)=>{
+  const timer=setTimeout(()=>reject(new Error("Native location service is still loading. Please try again.")),7000);
+  window.addEventListener("nk-geolocation-ready",()=>{clearTimeout(timer);resolve();},{once:true});
+ });
+ if(!window.NKGeolocation)throw new Error("Native location service could not be loaded.");
+ return window.NKGeolocation;
+}
+function locationErrorMessage(error){
+ const code=String(error?.code||"");
+ if(code.includes("0003")||code==="1")return "Location permission denied. Open Android Settings → Apps → NearKart Rider → Permissions → Location and allow access.";
+ if(code.includes("0007")||code.includes("0009")||code.includes("0017"))return "Phone location/GPS is turned off. Turn on Location from Quick Settings and try again.";
+ if(code.includes("0010")||code==="3")return "GPS is taking too long. Move near a window or open area and retry.";
+ return error?.message||"Unable to get GPS location. Check permission and phone Location settings.";
+}
+async function requestLocationAccess(){
+ const nativeGeo=await getNativeGeolocation();
+ if(nativeGeo){
+  let permission=await nativeGeo.checkPermissions();
+  if(permission.location!=="granted"&&permission.coarseLocation!=="granted"){
+   permission=await nativeGeo.requestPermissions({permissions:["location"]});
+  }
+  if(permission.location!=="granted"&&permission.coarseLocation!=="granted"){
+   throw new Error("Location permission is not allowed. Open Android Settings → Apps → NearKart Rider → Permissions → Location and select Allow while using the app.");
+  }
+  return {native:true,api:nativeGeo};
+ }
+ if(!navigator.geolocation)throw new Error("Location is not supported on this device.");
+ return {native:false,api:navigator.geolocation};
+}
+async function getRiderPosition(){
+ const provider=await requestLocationAccess();
+ if(provider.native){
+  try{return await provider.api.getCurrentPosition({enableHighAccuracy:true,timeout:20000,maximumAge:10000});}
+  catch(error){throw new Error(locationErrorMessage(error));}
+ }
+ return await new Promise((resolve,reject)=>provider.api.getCurrentPosition(resolve,error=>reject(new Error(locationErrorMessage(error))),{enableHighAccuracy:true,timeout:20000,maximumAge:10000}));
+}
+async function startActiveRiderTracking(){
  const active=deliveryRows.some(o=>["accepted","preparing","out_for_delivery"].includes(o.status));
- if(!active||!currentUser||!navigator.geolocation){stopActiveRiderTracking();return;}
+ if(!active||!currentUser){stopActiveRiderTracking();return;}
  if(riderLocationWatchId!==null)return;
- riderLocationWatchId=navigator.geolocation.watchPosition(async pos=>{
-  const lat=pos.coords.latitude,lng=pos.coords.longitude;
-  updateRiderMapPosition(lat,lng);
-  const now=Date.now();
-  const moved=!lastUploadedCoords||Math.hypot((lat-lastUploadedCoords.lat)*111000,(lng-lastUploadedCoords.lng)*111000*Math.cos(lat*Math.PI/180))>=25;
-  if(now-lastLocationUploadAt<15000||!moved)return;
-  lastLocationUploadAt=now;
-  try{await rpc("rider_update_location",{p_latitude:lat,p_longitude:lng});lastUploadedCoords={lat,lng};}
-  catch(e){const note=document.querySelector(".rider-map-wrap .map-note");if(note)note.textContent="GPS active; server sync delayed. "+(e.message||"");}
- },err=>{
-  const note=document.querySelector(".rider-map-wrap .map-note");if(note)note.textContent=err.message||"Allow location access to show your live position.";
- },{enableHighAccuracy:true,maximumAge:5000,timeout:15000});
+ try{
+  const provider=await requestLocationAccess();
+  if(provider.native){
+   riderLocationProvider="native";
+   riderLocationWatchId=await provider.api.watchPosition({enableHighAccuracy:true,maximumAge:5000,timeout:15000},(pos,error)=>{
+    if(error){const note=document.querySelector(".rider-map-wrap .map-note");if(note)note.textContent=locationErrorMessage(error);return;}
+    if(pos)handleRiderPosition(pos);
+   });
+  }else{
+   riderLocationProvider="web";
+   riderLocationWatchId=provider.api.watchPosition(pos=>handleRiderPosition(pos),err=>{
+    const note=document.querySelector(".rider-map-wrap .map-note");if(note)note.textContent=locationErrorMessage(err);
+   },{enableHighAccuracy:true,maximumAge:5000,timeout:15000});
+  }
+ }catch(error){
+  const note=document.querySelector(".rider-map-wrap .map-note");
+  if(note)note.textContent=locationErrorMessage(error);
+  else toast(locationErrorMessage(error));
+ }
+}
+async function handleRiderPosition(pos){
+ if(!pos?.coords)return;
+ const lat=pos.coords.latitude,lng=pos.coords.longitude;
+ updateRiderMapPosition(lat,lng);
+ const now=Date.now();
+ const moved=!lastUploadedCoords||Math.hypot((lat-lastUploadedCoords.lat)*111000,(lng-lastUploadedCoords.lng)*111000*Math.cos(lat*Math.PI/180))>=25;
+ if(now-lastLocationUploadAt<15000||!moved)return;
+ lastLocationUploadAt=now;
+ try{await rpc("rider_update_location",{p_latitude:lat,p_longitude:lng});lastUploadedCoords={lat,lng};}
+ catch(e){const note=document.querySelector(".rider-map-wrap .map-note");if(note)note.textContent="GPS is active, but server sync failed. "+(e.message||"");}
 }
 function stopActiveRiderTracking(){
- if(riderLocationWatchId!==null&&navigator.geolocation){navigator.geolocation.clearWatch(riderLocationWatchId);riderLocationWatchId=null;}
+ if(riderLocationWatchId!==null){
+  if(riderLocationProvider==="native"&&window.NKGeolocation)window.NKGeolocation.clearWatch({id:riderLocationWatchId}).catch(()=>{});
+  else if(riderLocationProvider==="web"&&navigator.geolocation)navigator.geolocation.clearWatch(riderLocationWatchId);
+  riderLocationWatchId=null;riderLocationProvider=null;
+ }
  riderMaps.forEach(entry=>{if(entry.rider){entry.map.removeLayer(entry.rider);entry.rider=null;}});
 }
 function renderHistory(){
@@ -258,13 +320,39 @@ async function handleAuth(e){
  }catch(error){$("#authMessage").textContent=error.message||"Unable to sign in. Please try again.";toast(error.message||"Authentication failed.")}
  finally{button.disabled=false;button.textContent=mode==="register"?"Create rider account":"Sign in securely"}
 }
-async function updateLocation(){
- if(!currentUser)return;if(!navigator.geolocation)return toast("Location is not supported on this device.");
- $("#areaLabel").textContent="Getting location…";
- navigator.geolocation.getCurrentPosition(async pos=>{
-  try{await rpc("rider_update_location",{p_latitude:pos.coords.latitude,p_longitude:pos.coords.longitude});$("#areaLabel").textContent="Location updated";toast("Approximate location updated.");await refreshLive(false)}
-  catch(e){$("#areaLabel").textContent="Location not saved";toast(e.message||"Couldn't update location.")}
- },err=>{$("#areaLabel").textContent="Location permission unavailable";toast(err.message||"Allow location access to find nearby shops.")},{enableHighAccuracy:true,timeout:12000,maximumAge:60000});
+async function updateLocation(options={}){
+ const {refreshAfter=true,silent=false}=options;
+ if(!currentUser){if(!silent)toast("Please sign in first.");return false;}
+ const button=$("#locBtn"),oldLabel=$("#areaLabel")?.textContent||"Location not shared";
+ if(button){button.disabled=true;button.textContent="Locating…";}
+ $("#areaLabel").textContent="Getting GPS location…";
+ try{
+  const pos=await getRiderPosition();
+  await rpc("rider_update_location",{p_latitude:pos.coords.latitude,p_longitude:pos.coords.longitude});
+  $("#areaLabel").textContent="GPS location updated";
+  if(!silent)toast("Your GPS location has been updated.");
+  if(refreshAfter)await refreshLive(false);
+  return true;
+ }catch(error){
+  const message=locationErrorMessage(error);
+  $("#areaLabel").textContent=message.includes("permission")?"Location permission needed":message.includes("GPS")?"Turn on phone Location":"Location unavailable";
+  if(!silent)toast(message);
+  return false;
+ }finally{
+  if(button){button.disabled=false;button.textContent="Update";}
+ }
+}
+async function refreshNearbyShops(){
+ const button=$("#refreshShops");
+ if(!currentUser){toast("Please sign in first.");return;}
+ if(button){button.disabled=true;button.textContent="Refreshing…";}
+ try{
+  // Refresh GPS first so the nearby-shop distance query uses the latest saved rider coordinates.
+  await updateLocation({refreshAfter:false,silent:true});
+  await refreshLive(false);
+  toast("Nearby shops refreshed.");
+ }catch(error){toast(error.message||"Could not refresh nearby shops.");}
+ finally{if(button){button.disabled=false;button.textContent="Refresh";}}
 }
 
 $("#menuBtn").addEventListener("click",()=>$(".sidebar").classList.toggle("open"));
@@ -282,7 +370,7 @@ $("#onlineToggle").addEventListener("click",async()=>{
  catch(e){toast(e.message||"Unable to change availability.")}
 });
 $("#locBtn").addEventListener("click",updateLocation);
-$("#refreshShops").addEventListener("click",()=>refreshLive(false));
+$("#refreshShops").addEventListener("click",refreshNearbyShops);
 $("#bellBtn").addEventListener("click",async()=>{$("#bellBtn").classList.remove("has-update");await refreshLive(false);toast("Your delivery assignments are up to date.")});
 $("#modalClose").addEventListener("click",closeModal);$("#modalOk").addEventListener("click",closeModal);
 $("#modal").addEventListener("click",e=>{if(e.target.id==="modal")closeModal()});
