@@ -1,9 +1,18 @@
 import { Capacitor } from "@capacitor/core";
 import { Geolocation } from "@capacitor/geolocation";
 import { PushNotifications } from "@capacitor/push-notifications";
+import { StatusBar, Style } from "@capacitor/status-bar";
 
-// Expose the native Capacitor bridge and GPS plugin to the existing Rider web UI.
+// Keep the existing Rider web UI inside a native-feeling Android shell.
 window.Capacitor = Capacitor;
 window.NKGeolocation = Geolocation;
 window.NKPushNotifications = PushNotifications;
+window.NKStatusBar = StatusBar;
+
+if (Capacitor.isNativePlatform()) {
+  StatusBar.setOverlaysWebView({ overlay: false }).catch(() => {});
+  StatusBar.setBackgroundColor({ color: "#071b2b" }).catch(() => {});
+  StatusBar.setStyle({ style: Style.Light }).catch(() => {});
+}
+
 window.dispatchEvent(new Event("nk-geolocation-ready"));
