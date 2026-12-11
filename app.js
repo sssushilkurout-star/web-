@@ -11,6 +11,18 @@ const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt
 const initials = n => String(n || "Rider").trim().split(/\s+/).slice(0,2).map(x => x[0] || "").join("").toUpperCase();
 const inr = value => new Intl.NumberFormat("en-IN", { style:"currency", currency:"INR", maximumFractionDigits:2 }).format(Number(value || 0));
 function toast(m){const n=$("#toast");if(!n)return;n.textContent=m;n.classList.add("show");clearTimeout(window.toastTimer);window.toastTimer=setTimeout(()=>n.classList.remove("show"),3000)}
+function updateOfferCountdowns(){
+ document.querySelectorAll("[data-offer-expiry]").forEach(el=>{
+  const left=Math.max(0,Math.ceil((new Date(el.dataset.offerExpiry).getTime()-Date.now())/1000));
+  if(left<=0){
+   el.textContent="Offer expired · refreshing";
+   el.closest(".rider-offer-card")?.querySelectorAll("[data-accept-offer],[data-reject-offer]").forEach(b=>b.disabled=true);
+  }else{
+   el.textContent="Accept within "+Math.floor(left/60)+":"+String(left%60).padStart(2,"0");
+  }
+ });
+}
+if(!window.nkOfferCountdownTimer)window.nkOfferCountdownTimer=setInterval(updateOfferCountdowns,1000);
 function openModal(t,m){$("#modalTitle").textContent=t;$("#modalText").textContent=m;$("#modal").classList.remove("hidden")}
 function closeModal(){$("#modal").classList.add("hidden")}
 function navigate(page){if(!currentUser&&page!=="auth"){toast("Please sign in to open this section.");page="auth"}const target=$("#page-"+page);if(!target)return;$$(".page").forEach(p=>p.classList.toggle("active",p===target));$$(".nav").forEach(b=>b.classList.toggle("active",b.dataset.page===page));$$(".mobile-tab").forEach(b=>b.classList.toggle("active",b.dataset.page===page));$(".sidebar")?.classList.remove("open");document.documentElement.scrollTo({top:0,behavior:"smooth"});window.scrollTo({top:0,behavior:"smooth"})}
@@ -131,7 +143,7 @@ function renderDeliveries(){
  $("#lockedDelivery").classList.add("hidden");$("#activeDelivery").classList.remove("hidden");
  const offerHtml=offers.map(o=>{
   const items=Array.isArray(o.items)?o.items:[],summary=items.length?items.map(i=>esc(i.name||i.product_name||i.title||"Item")+" × "+esc(i.quantity||i.qty||1)).join(" · "):"Order items shared after acceptance";
-  return '<article class="live-delivery-card rider-offer-card"><div class="delivery-top"><span><small>DELIVERY OFFER</small><b>'+esc(o.order_id)+'</b></span><span class="pill amber-pill">2-minute response window</span></div><div class="route"><div class="route-point"><i class="shop-dot"></i><div><small>PICK UP FROM SHOP</small><b>'+esc(o.shop_name||"NearKart shop")+'</b><p>'+esc(o.shop_address||o.shop_area||"Pickup address")+'</p></div></div><div class="route-line"></div><div class="route-point"><i class="buyer-dot"></i><div><small>DELIVER TO BUYER</small><b>'+esc(o.customer_name||"NearKart customer")+'</b><p>'+esc(o.customer_address||o.delivery_area||"Delivery address shared after acceptance")+'</p></div></div></div><div class="order-items-summary"><b>Order items</b><p>'+summary+'</p><p><b>Estimated delivery earning: '+inr(o.earnings||o.delivery_charge||0)+'</b></p><p class="tiny muted">Offer expires: '+esc(new Date(o.expires_at).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit',second:'2-digit'}))+'</p></div><div class="offer-actions"><button class="primary" data-accept-offer="'+esc(o.request_id)+'">Accept delivery</button><button class="secondary" data-reject-offer="'+esc(o.request_id)+'">Reject</button></div></article>';
+  return '<article class="live-delivery-card rider-offer-card"><div class="delivery-top"><span><small>DELIVERY OFFER</small><b>'+esc(o.order_id)+'</b></span><span class="pill amber-pill" data-offer-expiry="'+esc(o.expires_at)+'">Accept within 2:00</span></div><div class="route"><div class="route-point"><i class="shop-dot"></i><div><small>PICK UP FROM SHOP</small><b>'+esc(o.shop_name||"NearKart shop")+'</b><p>'+esc(o.shop_address||o.shop_area||"Pickup address")+'</p></div></div><div class="route-line"></div><div class="route-point"><i class="buyer-dot"></i><div><small>DELIVER TO BUYER</small><b>'+esc(o.customer_name||"NearKart customer")+'</b><p>'+esc(o.customer_address||o.delivery_area||"Delivery address shared after acceptance")+'</p></div></div></div><div class="order-items-summary"><b>Order items</b><p>'+summary+'</p><p><b>Estimated delivery earning: '+inr(o.earnings||o.delivery_charge||0)+'</b></p><p class="tiny muted">Offer expires: '+esc(new Date(o.expires_at).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit',second:'2-digit'}))+'</p></div><div class="offer-actions"><button class="primary" data-accept-offer="'+esc(o.request_id)+'">Accept delivery</button><button class="secondary" data-reject-offer="'+esc(o.request_id)+'">Reject</button></div></article>';
  }).join("");
  const deliveryHtml=active.map(o=>{
   const items=Array.isArray(o.items)?o.items:[],itemText=items.length?items.map(i=>esc(i.name||i.product_name||i.title||"Item")+" × "+esc(i.quantity||i.qty||1)).join(" · "):"Confirm order items with the shop";
