@@ -242,7 +242,8 @@ async function getRiderPosition(){
 }
 async function startActiveRiderTracking(){
  const active=deliveryRows.some(o=>["accepted","preparing","out_for_delivery"].includes(o.status));
- if(!active||!currentUser){stopActiveRiderTracking();return;}
+ const shouldTrack=!!currentUser&&(!!riderProfile?.online_status||active);
+ if(!shouldTrack){stopActiveRiderTracking();return;}
  if(riderLocationWatchId!==null)return;
  try{
   const provider=await requestLocationAccess();
