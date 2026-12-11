@@ -157,11 +157,13 @@ jobs:
         run: |
           cd android
           chmod +x gradlew
-          for attempt in 1 2 3 4; do
-            if ./gradlew assembleDebug; then exit 0; fi
-            if [ "$attempt" -lt 4 ]; then
-              echo "Gradle dependency/build attempt $attempt failed; retrying after $((attempt * 30)) seconds."
-              sleep $((attempt * 30))
+          # Limit concurrent Maven Central requests to reduce HTTP 429 rate limits.
+          for attempt in 1 2 3 4 5; do
+            if ./gradlew assembleDebug --no-daemon --no-parallel --max-workers=2; then exit 0; fi
+            if [ "$attempt" -lt 5 ]; then
+              delay=$((attempt * 45))
+              echo "Gradle dependency/build attempt $attempt failed; retrying after ${delay} seconds."
+              sleep "$delay"
             fi
           done
           exit 1
