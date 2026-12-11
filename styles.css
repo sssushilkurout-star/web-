@@ -238,3 +238,9 @@ body.partner-gate #page-partner-code{display:block!important;width:100%}
 .leaflet-container{font-family:"DM Sans",sans-serif}
 .leaflet-popup-content-wrapper,.leaflet-popup-tip{background:#102b50;color:#eef7ff}
 @media(max-width:700px){.rider-live-map{height:270px;min-height:240px}.rider-map-wrap{padding:10px}}
+
+/* Rider delivery offer actions */
+.offer-actions{display:flex;gap:10px;margin-top:14px}
+.offer-actions .primary,.offer-actions .secondary{flex:1;min-height:44px;border-radius:11px;font-weight:800}
+.offer-actions .secondary{border:1px solid #6b8aa9;background:#183654;color:#edf6ff;padding:10px 14px}
+.rider-offer-card{border-color:#e0a63d}
