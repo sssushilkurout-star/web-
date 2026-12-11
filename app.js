@@ -16,7 +16,7 @@ function navigate(page){if(!currentUser&&page!=="auth"){toast("Please sign in to
 async function rpc(name,args={}){if(!db)throw new Error("Secure connection unavailable. Check your internet connection.");const {data,error}=await db.rpc(name,args);if(error)throw error;return data}
 function showSignedOut(message=""){
  recoveryMode=false;showAuthLoginView(message);
- document.body.classList.remove("signed-in","partner-gate");document.body.classList.add("signed-out");currentUser=null;riderProfile=null;shopRows=[];deliveryRows=[];riderEarnings={};
+ document.body.classList.remove("signed-in","partner-gate");document.body.classList.add("signed-out");currentUser=null;riderProfile=null;shopRows=[];deliveryRows=[];assignmentRequests=[];riderEarnings={};
  if(refreshHandle)clearInterval(refreshHandle);refreshHandle=null;stopActiveRiderTracking();
  $("#sidebarRiderName").textContent="Rider account";$("#sidebarRiderStatus").textContent="Sign in to continue";$("#sidebarAvatar").textContent="RK";$("#topAvatar").textContent="RK";$("#signOutBtn").classList.add("hidden");$("button.nav[data-page=auth]").classList.remove("hidden");$$(".mobile-tab").forEach(b=>b.classList.remove("active"));
  $("#onlineToggle").disabled=true;$("#onlineTitle").textContent="Sign in to go online";$("#onlineSub").textContent="Your availability is shared only after a shop approves your rider profile.";
@@ -152,7 +152,7 @@ function renderRiderDeliveryMaps(active){
    const points=[[Number(o.shop_latitude),Number(o.shop_longitude)],[Number(o.buyer_latitude),Number(o.buyer_longitude)]];
    entry.shopPoint=points[0];entry.buyerPoint=points[1];
    drawRoadRoute(entry,points,id);
-   entry.map.fitBounds(points,{padding:[35,35],maxZoom:15});
+   const bounds=[...points];if(entry.rider)bounds.push(entry.rider.getLatLng());entry.map.fitBounds(bounds,{padding:[35,35],maxZoom:15});
   }else{
    const note=document.querySelector('[data-map-note="'+CSS.escape(id)+'"]');
    if(note)note.textContent=!shopOk&&!buyerOk?"Shop or buyer GPS coordinates are not saved for this order.":!shopOk?"Shop GPS coordinates are not available.":"Buyer GPS coordinates are not available.";
@@ -270,7 +270,8 @@ async function handleRiderPosition(pos){
  updateRiderMapPosition(lat,lng);
  const now=Date.now();
  const moved=!lastUploadedCoords||Math.hypot((lat-lastUploadedCoords.lat)*111000,(lng-lastUploadedCoords.lng)*111000*Math.cos(lat*Math.PI/180))>=25;
- if(now-lastLocationUploadAt<15000||!moved)return;
+ const heartbeatDue=now-lastLocationUploadAt>=60000;
+ if(now-lastLocationUploadAt<15000||(!moved&&!heartbeatDue))return;
  lastLocationUploadAt=now;
  try{await rpc("rider_update_location",{p_latitude:lat,p_longitude:lng});lastUploadedCoords={lat,lng};}
  catch(e){const note=document.querySelector(".rider-map-wrap .map-note");if(note)note.textContent="GPS is active, but server sync failed. "+(e.message||"");}
