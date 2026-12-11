@@ -244,3 +244,99 @@ body.partner-gate #page-partner-code{display:block!important;width:100%}
 .offer-actions .primary,.offer-actions .secondary{flex:1;min-height:44px;border-radius:11px;font-weight:800}
 .offer-actions .secondary{border:1px solid #6b8aa9;background:#183654;color:#edf6ff;padding:10px 14px}
 .rider-offer-card{border-color:#e0a63d}
+
+
+/* NearKart Rider — native-feel Android mobile shell */
+:root{color-scheme:light;--nk-bg:#071b2b;--nk-panel:#102b43;--nk-panel-2:#153650;--nk-line:#25445d;--nk-mint:#20c997;--nk-text:#f2f8fb;--nk-muted:#a9bdca}
+@media(max-width:700px){
+  html{background:var(--nk-bg);overscroll-behavior-y:contain}
+  body{background:var(--nk-bg);color:var(--nk-text);font-family:"DM Sans",system-ui,sans-serif;padding-top:env(safe-area-inset-top);padding-bottom:calc(82px + env(safe-area-inset-bottom));-webkit-font-smoothing:antialiased;overscroll-behavior-y:contain}
+  .shell{min-height:100dvh;background:var(--nk-bg)}
+  main{background:var(--nk-bg);min-height:100dvh}
+  .topbar{height:62px;min-height:62px;background:#0b2338;border-bottom:1px solid #1e3b52;padding:0 16px;box-shadow:0 4px 18px #020d1850}
+  .menu{color:#eaf6fb;font-size:20px;width:40px;height:40px;border-radius:13px;background:#153650}
+  .location>span{background:#123d4a;color:#36dfb5}
+  .location small{color:#8fa9b9}
+  .location b{color:#f3f8fb}
+  .bell{background:#153650;color:#e9f5f9}
+  .content{padding:23px 15px 24px;max-width:100%;width:100%}
+  .welcome{align-items:center}
+  h1{color:#f4f9fc;font-size:23px;letter-spacing:-.6px}
+  h2,h3{color:#f1f7fa}
+  .eyebrow{color:#39d9b1}
+  .muted{color:#a8bdca}
+  .date{background:#153650;border:1px solid #294b63;color:#c4d5df}
+  .online-card{margin-top:20px;background:linear-gradient(130deg,#10354b,#124d55);border:1px solid #246274;border-radius:20px;padding:18px 16px;box-shadow:0 12px 28px #020d1835}
+  .online-card b{color:#f4fbfd}
+  .online-card small{color:#c0d5df}
+  .stats{gap:9px;margin:14px 0 26px}
+  .stats article{background:#102b43;border:1px solid #24445d;border-radius:17px;min-height:120px;padding:13px 11px;box-shadow:0 8px 20px #020d1825}
+  .stats small{color:#a9bdca}
+  .stats strong{color:#f5fafc;font-size:20px}
+  .stats em{color:#75a2a7}
+  .stat-icon{border-radius:11px}
+  .section-head{margin:25px 0 13px}
+  .section-head h2{color:#f1f8fb;font-size:16px}
+  .section-head .muted{color:#a9bdca}
+  .privacy-banner{background:#103b42;border:1px solid #24665f;color:#4ce0b6;border-radius:15px}
+  .privacy-banner p{color:#bdd9d7}
+  .privacy-banner b{color:#63e7c1}
+  .shop-list{grid-template-columns:1fr;gap:10px}
+  .shop-card,.delivery-card,.payment-card,.status-card,.form-card,.faq,.support-grid article,.live-delivery-card,.history-row,.profile-card,.locked,.empty{
+    background:#102b43;border:1px solid #25465f;color:#edf6fa;border-radius:17px;box-shadow:0 8px 22px #020d1828
+  }
+  .shop-card{padding:15px}
+  .shop-icon{background:#174653;color:#50dfbd}
+  .shop-info b,.delivery-top b,.route-point b{color:#f2f8fb}
+  .shop-info small,.route-point p,.delivery-top small,.payment-card>small,.earnings-total small{color:#a9bdca}
+  .shop-action{background:#123f45;border:1px solid #287e70;color:#6ce7c6;border-radius:11px;min-height:42px}
+  .journey{background:#102b43;border:1px solid #25465f;border-radius:17px;color:#eef7fa}
+  .journey b{color:#eff8fb}
+  .journey small{color:#a9bdca}
+  .page-head .pill{border:1px solid #31566b}
+  .green-pill{background:#103f3e;color:#66e6c5}
+  .amber-pill{background:#49391d;color:#ffd28a}
+  .filter-row input,.form-card input,.form-card select,.otp-row input,.shop-search-row input{
+    background:#0b2338;border:1px solid #31516a;color:#f1f8fb;border-radius:12px;min-height:48px
+  }
+  input::placeholder{color:#7893a5}
+  .form-card label{color:#c6d6df}
+  .auth-card{background:#102b43;border:1px solid #294b63;border-radius:22px;padding:21px;box-shadow:0 14px 34px #020d1835}
+  .auth-tabs{background:#0b2338}
+  .auth-tab{color:#a9bdca}
+  .auth-tab.active{background:#174354;color:#62e4c2;box-shadow:none}
+  .primary{background:linear-gradient(110deg,#12a985,#0c987d);color:#032a2a;border-radius:12px;min-height:48px;font-weight:800;box-shadow:0 7px 18px #0bb28a30}
+  .primary:active,.shop-action:active,.mobile-tab:active{transform:scale(.98)}
+  .text-btn{color:#55dfbd}
+  .mobile-nav{position:fixed;left:10px;right:10px;bottom:calc(9px + env(safe-area-inset-bottom));z-index:18;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:3px;padding:7px;background:#0d2941;border:1px solid #31536b;border-radius:22px;box-shadow:0 12px 35px #0008;backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px)}
+  .mobile-tab{min-height:57px;border-radius:15px;color:#9eb5c4;font-size:10px;font-weight:700;gap:4px}
+  .mobile-tab span{font-size:21px}
+  .mobile-tab.active{background:#16495a;color:#58e2c0;box-shadow:inset 0 0 0 1px #267c79}
+  .sidebar{background:#081f32;border-right:1px solid #25445d}
+  .nav{color:#b4c8d3}
+  .nav.active,.nav:hover{background:#153c50;color:#5ee5c2}
+  .rider-mini{border-color:#2a4a60}
+  .rider-mini b{color:#f2f8fb}
+  .privacy-mini{background:#103b42}
+  footer{color:#7895a7}
+  .toast{bottom:calc(92px + env(safe-area-inset-bottom));background:#eaf8f5;color:#073c39;box-shadow:0 8px 25px #0005}
+  .modal{background:#102b43;color:#f1f8fb;border:1px solid #31516a}
+  .modal h2{color:#f1f8fb}
+  .modal p{color:#b5c8d3}
+  .close{color:#c1d2dc}
+  .otp-box{background:#0b2338;border-color:#31516a}
+  .otp-box label{color:#eaf5f8}
+  .otp-box p,.otp-box>small{color:#afc3ce}
+  .earnings-total{border:1px solid #24556a;border-radius:19px}
+  .progress span{color:#b2c5cf}
+  .progress i{background:#25445d;color:#c3d3dc}
+  .progress .done i{background:#14594f;color:#69e7c6}
+  .khata{background:#102f4b;border-color:#31516a;color:#8fc8ed}
+  .khata small{color:#abc6d8}
+  a{color:#5ddfc1}
+}
+@media(prefers-reduced-motion:no-preference){
+  .mobile-tab,.primary,.shop-action,.nav{transition:background .18s ease,color .18s ease,transform .15s ease}
+  .page.active{animation:appEnter .2s ease-out}
+  @keyframes appEnter{from{opacity:.55;transform:translateY(7px)}to{opacity:1;transform:translateY(0)}}
+}
