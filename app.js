@@ -5,6 +5,7 @@ const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_I_ypFDUGPQdtct0U5FMhAQ_02rIepBx
 const db = window.supabase?.createClient ? window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
   auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false }
 }) : null;
+let nkPushListenersRegistered = false;
 let currentUser = null, riderProfile = null, shopRows = [], deliveryRows = [], assignmentRequests = [], riderEarnings = {}, previousActiveIds = new Set(), refreshHandle = null, shopSearchTimer = null, recoveryMode = false, riderLocationWatchId = null, riderLocationProvider = null, riderLocationHeartbeatTimer = null, lastLocationUploadAt = 0, lastUploadedCoords = null, riderMaps = new Map();
 const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const initials = n => String(n || "Rider").trim().split(/\s+/).slice(0,2).map(x => x[0] || "").join("").toUpperCase();
@@ -14,6 +15,24 @@ function openModal(t,m){$("#modalTitle").textContent=t;$("#modalText").textConte
 function closeModal(){$("#modal").classList.add("hidden")}
 function navigate(page){if(!currentUser&&page!=="auth"){toast("Please sign in to open this section.");page="auth"}const target=$("#page-"+page);if(!target)return;$$(".page").forEach(p=>p.classList.toggle("active",p===target));$$(".nav").forEach(b=>b.classList.toggle("active",b.dataset.page===page));$$(".mobile-tab").forEach(b=>b.classList.toggle("active",b.dataset.page===page));$(".sidebar")?.classList.remove("open");document.documentElement.scrollTo({top:0,behavior:"smooth"});window.scrollTo({top:0,behavior:"smooth"})}
 async function rpc(name,args={}){if(!db)throw new Error("Secure connection unavailable. Check your internet connection.");const {data,error}=await db.rpc(name,args);if(error)throw error;return data}
+async function registerRiderPushToken(){
+ if(!currentUser||!window.Capacitor?.isNativePlatform?.()||window.Capacitor.getPlatform?.()!=="android"||!window.NKPushNotifications)return;
+ try{
+  const Push=window.NKPushNotifications;
+  let permission=await Push.checkPermissions();
+  if(permission.receive!=="granted")permission=await Push.requestPermissions();
+  if(permission.receive!=="granted")return;
+  if(!nkPushListenersRegistered){
+   nkPushListenersRegistered=true;
+   await Push.addListener("registration",async token=>{
+    try{if(token?.value)await rpc("register_push_token",{p_token:token.value,p_platform:"android-fcm",p_device_name:"NearKart Rider Android"})}
+    catch(error){console.warn("Rider FCM token registration failed:",error?.message||error)}
+   });
+   await Push.addListener("registrationError",error=>console.warn("Rider FCM registration error:",error));
+  }
+  await Push.register();
+ }catch(error){console.warn("Rider push setup failed:",error?.message||error)}
+}
 function showSignedOut(message=""){
  recoveryMode=false;showAuthLoginView(message);
  document.body.classList.remove("signed-in","partner-gate");document.body.classList.add("signed-out");currentUser=null;riderProfile=null;shopRows=[];deliveryRows=[];assignmentRequests=[];riderEarnings={};
@@ -62,6 +81,7 @@ async function hydrateSession(user){
   if(!p?.registered){showPartnerCodeGate(user);return}
   riderProfile=p;
   showSignedIn();
+  registerRiderPushToken();
   if(p.online_status) await updateLocation({refreshAfter:false,silent:true});
   await refreshLive(true);
   if(refreshHandle)clearInterval(refreshHandle);
@@ -478,7 +498,7 @@ $("#partnerCodeForm").addEventListener("submit",async e=>{
   }
   const p=await rpc("rider_get_my_profile");
   if(!p?.registered)throw new Error("Partner code verified, but Rider profile could not be loaded. Please sign in again.");
-  riderProfile=p;document.body.classList.remove("partner-gate");showSignedIn();await refreshLive(true);
+  riderProfile=p;document.body.classList.remove("partner-gate");showSignedIn();registerRiderPushToken();await refreshLive(true);
   if(refreshHandle)clearInterval(refreshHandle);
   refreshHandle=setInterval(()=>{if(document.visibilityState!=="hidden"&&currentUser)refreshLive(false)},20000);
  }catch(err){$("#partnerCodeMessage").textContent=err.message||"Verification failed. Please try again.";button.disabled=false;}
