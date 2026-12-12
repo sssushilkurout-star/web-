@@ -7,7 +7,7 @@
     "orientation": "portrait",
     "userInterfaceStyle": "dark",
     "newArchEnabled": true,
-    "icon": "../nearkart-rider-icon.jpg",
+    "icon": "../nearkart-rider-icon.png",
     "splash": {
       "image": "../nearkart-splash-transparent.png",
       "resizeMode": "contain",
