@@ -10,20 +10,21 @@ OUTPUT = ROOT / "nearkart-rider-icon.png"
 with Image.open(SOURCE) as source:
     source = source.convert("RGB")
     width, height = source.size
-    if width != height or width < 800:
+    if width < 800 or height < width:
         raise ValueError(f"Unexpected source dimensions: {source.size}")
 
-    # Crop the blue icon artwork, excluding the pale screenshot canvas.
+    # The original image is 1080x1118. Use width-based coordinates so the
+    # square blue icon is cropped without including the pale canvas below it.
     left = round(width * 0.125)
-    top = round(height * 0.145)
+    top = round(width * 0.145)
     right = round(width * 0.879)
-    bottom = round(height * 0.900)
-    artwork = source.crop((left, top, right, bottom))
+    side = right - left
+    artwork = source.crop((left, top, right, top + side))
 
 size = 1024
 artwork = artwork.resize((size, size), Image.Resampling.LANCZOS)
 
-# Antialiased rounded transparency removes the white/pale outer frame.
+# Antialiased rounded transparency removes the pale/white outer frame.
 scale = 4
 mask_large = Image.new("L", (size * scale, size * scale), 0)
 radius = round(size * 0.18) * scale
