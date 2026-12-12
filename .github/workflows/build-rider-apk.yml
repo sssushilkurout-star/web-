@@ -8,6 +8,7 @@ on:
       - 'rider-app/**'
       - 'google-services.json'
       - 'nearkart-icon.png'
+      - 'nearkart-rider-icon.png'
       - 'nearkart-splash-transparent.png'
       - 'nearkart_notification.mp3'
       - '.github/workflows/build-rider-apk.yml'
